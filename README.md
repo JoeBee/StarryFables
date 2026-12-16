@@ -6,7 +6,7 @@ An all-ages astronomy Progressive Web App (PWA) built with plain vanilla HTML, J
 
 - **Live Sky View & Phone Pointing:** Computes real-time star positions (Julian Date, Local Sidereal Time, Equatorial to Horizontal coordinates) using your location, clock, and device compass/orientation sensors (`DeviceOrientationEvent`), with smooth touch/mouse drag and zoom fallback on desktop.
 - **Two-Step Constellation Discovery:** Gaze at the natural night sky, then press **Reveal Guide** to illuminate the targeted constellation with animated golden stick-figure lines, named stars, stargazing tips, and cosmic fun facts.
-- **Local Ancient Fables (Read Aloud):** 24 iconic Northern, Equatorial, and Southern constellations stored 100% locally with engaging ancient origin myths read aloud via the browser's Web Speech API, complete with sentence-by-sentence read-along highlighting, playback speed controls, and voice selection.
+- **All 88 Official IAU Constellations (Stored Locally):** Every single official constellation in the Northern and Southern skies is stored 100% locally—spanning ancient Greek, Babylonian, Egyptian, Polynesian, Age-of-Sail explorer, and Enlightenment astronomy origins—with read-aloud stories via the browser's Web Speech API, sentence-by-sentence read-along highlighting, playback speed controls, and voice selection.
 - **Offline-First PWA:** Installable to your Home Screen with a Service Worker caching all code, stories, and artwork for stargazing away from Wi-Fi or cell service.
 - **Stargazer Friendly Extras:** Red Night-Vision Mode, optional rear-camera AR overlay, Sky Atlas & Fable Journal progress tracker, guided locator arrow, and seasonal/hemisphere Sky Time Travel presets.
 

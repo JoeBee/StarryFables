@@ -821,58 +821,11 @@ const ConstellationData = (() => {
   ];
 
   /**
-   * Additional bright real sky stars (not duplicated in the 24 constellations)
-   * so the real sky looks authentic everywhere you point your phone!
+   * Extra bright stars list is kept empty now that all 88 official IAU
+   * constellations (loaded via constellations.js, part2, and part3) contain
+   * their own real bright stars without duplication.
    */
-  const EXTRA_BRIGHT_STARS = [
-    { name: 'Capella', ra: 5.278, dec: 45.998, mag: 0.08, color: 'G' },
-    { name: 'Canopus', ra: 6.399, dec: -52.696, mag: -0.74, color: 'F' },
-    { name: 'Procyon', ra: 7.655, dec: 5.225, mag: 0.34, color: 'F' },
-    { name: 'Achernar', ra: 1.629, dec: -57.237, mag: 0.46, color: 'B' },
-    { name: 'Fomalhaut', ra: 22.961, dec: -29.622, mag: 1.16, color: 'A' },
-    { name: 'Miaplacidus', ra: 9.220, dec: -69.717, mag: 1.67, color: 'A' },
-    { name: 'Alnair', ra: 22.137, dec: -46.961, mag: 1.74, color: 'B' },
-    { name: 'Peacock', ra: 20.427, dec: -56.735, mag: 1.94, color: 'B' },
-    { name: 'Alphard', ra: 9.460, dec: -8.659, mag: 1.99, color: 'K' },
-    { name: 'Diphda', ra: 0.726, dec: -17.987, mag: 2.04, color: 'K' },
-    { name: 'Rasalhague', ra: 17.582, dec: 12.560, mag: 2.08, color: 'A' },
-    { name: 'Atria', ra: 16.811, dec: -69.028, mag: 1.91, color: 'K' },
-    { name: 'Avior', ra: 8.375, dec: -59.509, mag: 1.86, color: 'K' },
-    { name: 'Suhail', ra: 9.133, dec: -43.433, mag: 2.23, color: 'K' },
-    { name: 'Aspidiske', ra: 9.285, dec: -59.275, mag: 2.21, color: 'A' },
-    { name: 'Menkalinan', ra: 5.992, dec: 44.948, mag: 1.90, color: 'A' },
-    { name: 'Ankaa', ra: 0.438, dec: -42.306, mag: 2.40, color: 'K' },
-    { name: 'Alderamin', ra: 21.310, dec: 62.586, mag: 2.45, color: 'A' },
-    { name: 'Sabik', ra: 17.173, dec: -15.725, mag: 2.43, color: 'A' },
-    { name: 'Menkar', ra: 3.038, dec: 4.090, mag: 2.54, color: 'M' },
-    { name: 'Unukalhai', ra: 15.738, dec: 6.426, mag: 2.63, color: 'K' },
-    { name: 'Zubeneschamali', ra: 15.283, dec: -9.383, mag: 2.61, color: 'B' },
-    { name: 'Zubenelgenubi', ra: 14.848, dec: -16.042, mag: 2.75, color: 'A' },
-    { name: 'Cor Caroli', ra: 12.934, dec: 38.318, mag: 2.89, color: 'A' },
-    { name: 'Gienah Corvi', ra: 12.263, dec: -17.542, mag: 2.58, color: 'B' },
-    { name: 'Kraz', ra: 12.573, dec: -23.397, mag: 2.65, color: 'G' },
-    { name: 'Kornephoros', ra: 16.504, dec: 21.490, mag: 2.78, color: 'G' },
-    { name: 'Rasalgethi', ra: 17.244, dec: 14.390, mag: 3.31, color: 'M' },
-    { name: 'Cebalrai', ra: 17.725, dec: 4.567, mag: 2.76, color: 'K' },
-    { name: 'Arneb', ra: 5.546, dec: -17.822, mag: 2.58, color: 'F' },
-    { name: 'Nihal', ra: 5.471, dec: -20.759, mag: 2.81, color: 'G' },
-    { name: 'Phact', ra: 5.661, dec: -34.074, mag: 2.65, color: 'B' },
-    { name: 'Naos', ra: 8.060, dec: -40.003, mag: 2.21, color: 'O' },
-    { name: 'Regor', ra: 8.159, dec: -47.337, mag: 1.75, color: 'O' },
-    { name: 'Alsephina', ra: 8.745, dec: -54.709, mag: 1.93, color: 'A' },
-    { name: 'Deneb Algedi', ra: 21.784, dec: -16.127, mag: 2.85, color: 'A' },
-    { name: 'Dabih', ra: 20.350, dec: -14.781, mag: 3.05, color: 'G' },
-    { name: 'Gomeisa', ra: 7.453, dec: 8.289, mag: 2.89, color: 'B' },
-    { name: 'Mothallah', ra: 1.885, dec: 29.579, mag: 3.42, color: 'F' },
-    { name: 'Acamar', ra: 2.971, dec: -40.305, mag: 2.88, color: 'A' },
-    { name: 'Cursa', ra: 5.131, dec: -5.086, mag: 2.78, color: 'A' },
-    { name: 'Alphecca Meridiana', ra: 19.158, dec: -37.904, mag: 4.11, color: 'A' },
-    { name: 'Errai', ra: 23.656, dec: 77.632, mag: 3.21, color: 'K' },
-    { name: 'Alfirk', ra: 21.478, dec: 70.561, mag: 3.23, color: 'B' },
-    { name: 'Sualocin', ra: 20.660, dec: 15.912, mag: 3.77, color: 'B' },
-    { name: 'Rotanev', ra: 20.626, dec: 14.595, mag: 3.64, color: 'F' },
-    { name: 'Tiaki', ra: 22.711, dec: -46.885, mag: 2.11, color: 'M' },
-  ];
+  const EXTRA_BRIGHT_STARS = [];
 
   /**
    * Deterministic seeded faint starfield distributed uniformly on the celestial sphere.

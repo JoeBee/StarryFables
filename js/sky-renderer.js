@@ -135,45 +135,143 @@ const SkyRenderer = (() => {
     ctx.restore();
   }
 
-  function drawSkyGrid(basis, cx, cy, scale, options) {
+  /**
+   * Draw a light Celestial Coordinate Grid (Declination latitude parallels
+   * and Right Ascension longitude meridians) visible in both Sky and AR Camera views.
+   */
+  function drawSkyGrid(lstDeg, latDeg, basis, cx, cy, scale, options) {
     if (!options.showGrid) return;
-    const { nightVision } = options;
-    ctx.save();
-    ctx.strokeStyle = nightVision
-      ? 'rgba(255, 80, 80, 0.14)'
-      : 'rgba(130, 175, 255, 0.13)';
-    ctx.lineWidth = 1;
+    const { nightVision, arMode } = options;
 
-    // Altitude rings at 30° and 60°
-    for (const altDeg of [30, 60]) {
+    const lineAlpha = arMode ? 0.22 : 0.14;
+    const eqAlpha = arMode ? 0.36 : 0.25;
+    const labelAlpha = arMode ? 0.68 : 0.52;
+
+    const strokeNormal = nightVision
+      ? `rgba(255, 95, 85, ${lineAlpha})`
+      : `rgba(145, 195, 255, ${lineAlpha})`;
+    const strokeEquator = nightVision
+      ? `rgba(255, 115, 100, ${eqAlpha})`
+      : `rgba(120, 215, 245, ${eqAlpha})`;
+    const labelColor = nightVision
+      ? `rgba(255, 130, 120, ${labelAlpha})`
+      : `rgba(175, 215, 255, ${labelAlpha})`;
+    const eqLabelColor = nightVision
+      ? `rgba(255, 150, 135, ${Math.min(0.85, labelAlpha + 0.15)})`
+      : `rgba(155, 232, 255, ${Math.min(0.85, labelAlpha + 0.15)})`;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const maxJump = Math.max(width, height) * 0.55;
+
+    function strokeCurve(points) {
       ctx.beginPath();
-      let started = false;
-      for (let az = 0; az <= 360; az += 5) {
-        const p = Astronomy.projectENU(Astronomy.altAzToENU(az, altDeg), basis, cx, cy, scale);
-        if (p && p.dz > 0) {
-          if (!started) {
-            ctx.moveTo(p.x, p.y);
-            started = true;
-          } else {
+      let prev = null;
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (
+          p &&
+          p.dz > 0.06 &&
+          p.x > -width * 0.4 &&
+          p.x < width * 1.4 &&
+          p.y > -height * 0.4 &&
+          p.y < height * 1.4
+        ) {
+          if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < maxJump) {
             ctx.lineTo(p.x, p.y);
+          } else {
+            ctx.moveTo(p.x, p.y);
           }
+          prev = p;
         } else {
-          started = false;
+          prev = null;
         }
       }
       ctx.stroke();
     }
 
-    // Zenith marker
-    const z = Astronomy.projectENU({ e: 0, n: 0, u: 1 }, basis, cx, cy, scale);
-    if (z && z.dz > 0) {
+    // 1. Declination (Celestial Latitude) parallels every 30°
+    const decParallels = [-60, -30, 0, 30, 60];
+    for (const decDeg of decParallels) {
+      const pts = [];
+      for (let step = 0; step <= 96; step++) {
+        const raHours = (step / 96) * 24;
+        const aa = Astronomy.raDecToAltAz(raHours, decDeg, lstDeg, latDeg);
+        pts.push(Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale));
+      }
+      ctx.strokeStyle = decDeg === 0 ? strokeEquator : strokeNormal;
+      ctx.lineWidth = decDeg === 0 ? 1.25 : 0.9;
+      strokeCurve(pts);
+    }
+
+    // 2. Right Ascension (Celestial Longitude) meridians every 2h (30°)
+    ctx.strokeStyle = strokeNormal;
+    ctx.lineWidth = 0.9;
+    for (let raHours = 0; raHours < 24; raHours += 2) {
+      const pts = [];
+      for (let decDeg = -80; decDeg <= 80; decDeg += 4) {
+        const aa = Astronomy.raDecToAltAz(raHours, decDeg, lstDeg, latDeg);
+        pts.push(Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale));
+      }
+      strokeCurve(pts);
+    }
+
+    // 3. Subtle RA (Longitude) & Dec (Latitude) labels at visible grid crossings
+    const placedLabels = [];
+    function placeLabel(text, x, y, color) {
+      if (x < 32 || x > width - 32 || y < 68 || y > height - 110) return;
+      const box = { x1: x - 26, y1: y - 10, x2: x + 26, y2: y + 10 };
+      if (
+        placedLabels.some(
+          (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+        )
+      ) {
+        return;
+      }
+      placedLabels.push(box);
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+    }
+
+    // Label Declination latitude lines along every 4h meridian and RA longitude lines along 0°, ±30°, ±60°
+    for (let raHours = 0; raHours < 24; raHours += 2) {
+      for (const decDeg of [0, 30, -30, 60, -60]) {
+        const aa = Astronomy.raDecToAltAz(raHours, decDeg, lstDeg, latDeg);
+        const p = Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale);
+        if (!p || p.dz <= 0.15) continue;
+
+        if (decDeg === 0) {
+          placeLabel(`${raHours}h  0°`, p.x, p.y - 9, eqLabelColor);
+        } else if (raHours % 4 === 0) {
+          const decText = decDeg > 0 ? `+${decDeg}°` : `${decDeg}°`;
+          placeLabel(`${raHours}h ${decText}`, p.x, p.y - 9, labelColor);
+        }
+      }
+    }
+
+    // 4. North & South Celestial Pole markers
+    const poles = [
+      { label: 'NCP +90°', dec: 90 },
+      { label: 'SCP −90°', dec: -90 },
+    ];
+    for (const pole of poles) {
+      const aa = Astronomy.raDecToAltAz(0, pole.dec, lstDeg, latDeg);
+      const p = Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale);
+      if (!p || p.dz <= 0.1) continue;
+      if (p.x < 24 || p.x > width - 24 || p.y < 60 || p.y > height - 90) continue;
+
+      ctx.strokeStyle = strokeEquator;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(z.x, z.y, 4, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = nightVision ? 'rgba(255, 110, 100, 0.5)' : 'rgba(170, 210, 255, 0.55)';
-      ctx.font = '600 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('ZENITH', z.x, z.y - 10);
+
+      ctx.fillStyle = eqLabelColor;
+      ctx.fillText(pole.label, p.x, p.y - 13);
     }
 
     ctx.restore();
@@ -734,8 +832,8 @@ const SkyRenderer = (() => {
     // 2. Real Milky Way band
     drawMilkyWay(lstDeg, latDeg, basis, cx, cy, scale, { arMode, nightVision });
 
-    // 3. Optional altitude grid
-    drawSkyGrid(basis, cx, cy, scale, { showGrid, nightVision });
+    // 3. Light Celestial Coordinate Grid (Declination latitude & Right Ascension longitude)
+    drawSkyGrid(lstDeg, latDeg, basis, cx, cy, scale, { showGrid, nightVision, arMode });
 
     // 4. Faint deterministic background starfield
     for (let i = 0; i < ConstellationData.FAINT_STARS.length; i++) {

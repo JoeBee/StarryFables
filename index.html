@@ -28,7 +28,7 @@
       <img src="./assets/icons/icon-192.png" alt="" class="brand-avatar" />
       <span class="brand-text">
         <span class="brand-title">Starry Fables</span>
-        <span id="hud-progress-label" class="brand-progress">★ 0 / 24 Fables</span>
+        <span id="hud-progress-label" class="brand-progress">★ 0 / 88 Fables</span>
       </span>
     </button>
 
@@ -179,7 +179,7 @@
   <div id="welcome-modal" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="welcome-card">
       <div class="welcome-hero">
-        <img src="./StarryFables2.jpg" alt="A young stargazer looking up at magical glowing constellations in the night sky" />
+        <img src="./assets/welcome-hero.jpg" alt="A young man and young lady stargazing together on a rocky cliff under magical glowing constellations and galaxies" />
       </div>
       <div class="welcome-content">
         <h1 id="welcome-title" class="welcome-title">Starry Fables</h1>
@@ -206,7 +206,7 @@
           ✨ Begin Stargazing
         </button>
         <p class="welcome-note">
-          All 24 constellations &amp; stories are stored locally for offline stargazing. Works with phone sensors or touch/mouse drag!
+          All 88 official constellations &amp; stories are stored locally for offline stargazing. Works with phone sensors or touch/mouse drag!
         </p>
       </div>
     </div>
@@ -223,7 +223,7 @@
         <div class="journal-progress">
           <div class="journal-progress-top">
             <span>Constellation Fables Heard</span>
-            <span id="atlas-progress-count">0 / 24</span>
+            <span id="atlas-progress-count">0 / 88</span>
           </div>
           <div class="progress-track">
             <div id="atlas-progress-bar" class="progress-fill"></div>
@@ -234,9 +234,10 @@
 
         <div class="filter-row" id="atlas-filters">
           <button class="filter-pill active" data-filter="visible" type="button">Visible Now</button>
-          <button class="filter-pill" data-filter="all" type="button">All 24</button>
+          <button class="filter-pill" data-filter="all" type="button">All 88</button>
           <button class="filter-pill" data-filter="north" type="button">Northern</button>
           <button class="filter-pill" data-filter="south" type="button">Southern</button>
+          <button class="filter-pill" data-filter="unheard" type="button">Unheard</button>
         </div>
 
         <div id="atlas-list" class="atlas-list"></div>
@@ -291,11 +292,11 @@
 
           <div class="setting-row">
             <div class="setting-label">
-              <strong>Show Altitude Sky Grid</strong>
-              <span>30° / 60° elevation circles &amp; Zenith marker</span>
+              <strong>Light Celestial Grid</strong>
+              <span>Celestial latitude (Dec) &amp; longitude (RA) lines</span>
             </div>
             <label class="toggle-switch">
-              <input id="set-sky-grid" type="checkbox" />
+              <input id="set-sky-grid" type="checkbox" checked />
               <span class="toggle-slider"></span>
             </label>
           </div>
@@ -378,6 +379,8 @@
   <!-- Vanilla JS Modules (No frameworks, no bundler required) -->
   <script src="./js/astronomy.js"></script>
   <script src="./js/constellations.js"></script>
+  <script src="./js/constellations-part2.js"></script>
+  <script src="./js/constellations-part3.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/sky-renderer.js"></script>
   <script src="./js/app.js"></script>

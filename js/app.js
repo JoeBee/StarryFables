@@ -6,7 +6,8 @@
  */
 
 (() => {
-  const STORAGE_KEY = 'starry_fables_state_v1';
+  const STORAGE_KEY = 'starry_fables_state_v2';
+  const LEGACY_STORAGE_KEY = 'starry_fables_state_v1';
 
   // Application State
   const state = {
@@ -47,7 +48,7 @@
     // Display toggles
     nightVision: false,
     showAllLines: false,
-    showGrid: false,
+    showGrid: true,
     arMode: false,
     arStream: null,
 
@@ -157,7 +158,15 @@
   function loadSavedState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
+      if (!raw) {
+        // Migrate heard fables from v1 while keeping new default light celestial grid enabled
+        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          if (Array.isArray(legacy.heardIds)) state.heardIds = new Set(legacy.heardIds);
+        }
+        return;
+      }
       const saved = JSON.parse(raw);
       if (Array.isArray(saved.heardIds)) {
         state.heardIds = new Set(saved.heardIds);
@@ -756,6 +765,7 @@
         if (state.atlasFilter === 'visible' && !visible) return false;
         if (state.atlasFilter === 'north' && c.center.dec < 0) return false;
         if (state.atlasFilter === 'south' && c.center.dec >= 0) return false;
+        if (state.atlasFilter === 'unheard' && state.heardIds.has(c.id)) return false;
         if (q) {
           const hay = [
             c.name,
@@ -774,7 +784,7 @@
 
     if (!filtered.length) {
       el.atlasList.innerHTML =
-        '<p style="text-align:center;color:var(--text-muted);padding:18px 0;">No constellations match that filter right now. Try switching to "All 24"!</p>';
+        '<p style="text-align:center;color:var(--text-muted);padding:18px 0;">No constellations match that filter right now. Try switching to "All 88"!</p>';
       return;
     }
 

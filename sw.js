@@ -4,7 +4,7 @@
  * so stargazing works reliably even far away from Wi-Fi or cell service.
  */
 
-const CACHE_NAME = 'starry-fables-v1';
+const CACHE_NAME = 'starry-fables-v4';
 
 const APP_ASSETS = [
   './',
@@ -13,11 +13,14 @@ const APP_ASSETS = [
   './css/styles.css',
   './js/astronomy.js',
   './js/constellations.js',
+  './js/constellations-part2.js',
+  './js/constellations-part3.js',
   './js/audio.js',
   './js/sky-renderer.js',
   './js/app.js',
   './StarryFables1.jpg',
   './StarryFables2.jpg',
+  './assets/welcome-hero.jpg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
 ];
@@ -49,21 +52,30 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
+  // Network-first for HTML/CSS/JS so updates appear immediately when online,
+  // with full offline cache fallback when stargazing away from signal.
+  const isNavOrCode =
+    event.request.mode === 'navigate' ||
+    /\.(html|css|js|json)(\?|$)/i.test(event.request.url);
+
+  if (isNavOrCode) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      if (cached) {
-        // Refresh cache in background when online (stale-while-revalidate)
-        fetch(event.request)
-          .then((response) => {
-            if (response && response.status === 200 && response.type === 'basic') {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-            }
-          })
-          .catch(() => {});
-        return cached;
-      }
-
+      if (cached) return cached;
       return fetch(event.request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
