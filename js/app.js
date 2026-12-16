@@ -35,6 +35,7 @@
     // Live device orientation sensor state
     sensorMode: false,
     sensorAvailable: false,
+    usingAbsoluteSensor: false,
     rawSensorENU: null,
     smoothSensorENU: null,
     sensorListenerAttached: false,
@@ -339,8 +340,10 @@
 
   /* ------------------------------------------------------------------------
      Live Phone DeviceOrientation Sensors (iOS 13+ & Android Chrome)
+     Uses strictly ONE orientation stream (never mixing Android's relative
+     `deviceorientation` with absolute `deviceorientationabsolute`).
      ------------------------------------------------------------------------ */
-  function handleDeviceOrientation(ev) {
+  function processOrientationEvent(ev) {
     if (ev.beta === null && ev.gamma === null) return;
 
     state.sensorAvailable = true;
@@ -358,12 +361,29 @@
     state.rawSensorENU = Astronomy.deviceOrientationToENU(alpha, beta, gamma, compassHeading);
   }
 
+  function handleAbsoluteOrientation(ev) {
+    if (ev.alpha === null && ev.beta === null && ev.gamma === null) return;
+    if (!state.usingAbsoluteSensor) {
+      state.usingAbsoluteSensor = true;
+      // Immediately detach relative listener so streams never fight each other
+      window.removeEventListener('deviceorientation', handleRelativeOrientation, true);
+    }
+    processOrientationEvent(ev);
+  }
+
+  function handleRelativeOrientation(ev) {
+    if (state.usingAbsoluteSensor) return;
+    processOrientationEvent(ev);
+  }
+
   function attachSensorListeners() {
     if (state.sensorListenerAttached) return;
+    state.usingAbsoluteSensor = false;
     if ('ondeviceorientationabsolute' in window) {
-      window.addEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
+      window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
     }
-    window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+    // Fallback for iOS Safari / browsers without deviceorientationabsolute
+    window.addEventListener('deviceorientation', handleRelativeOrientation, true);
     state.sensorListenerAttached = true;
   }
 
@@ -1037,10 +1057,27 @@
       if (!state.smoothSensorENU) {
         state.smoothSensorENU = { ...state.rawSensorENU };
       } else {
-        const k = 0.2;
-        state.smoothSensorENU.e += (state.rawSensorENU.e - state.smoothSensorENU.e) * k;
-        state.smoothSensorENU.n += (state.rawSensorENU.n - state.smoothSensorENU.n) * k;
-        state.smoothSensorENU.u += (state.rawSensorENU.u - state.smoothSensorENU.u) * k;
+        const s = state.smoothSensorENU;
+        const r = state.rawSensorENU;
+        const dot = Astronomy.clamp(s.e * r.e + s.n * r.n + s.u * r.u, -1, 1);
+        const angleDeg = Math.acos(dot) * Astronomy.RAD;
+
+        // Deadband micro-jitter (< 0.12°), gently damp hand tremor, stay snappy on sweeps
+        if (angleDeg > 0.12) {
+          const k =
+            angleDeg < 1.2
+              ? 0.06
+              : angleDeg < 8
+                ? 0.06 + ((angleDeg - 1.2) / 6.8) * 0.2
+                : 0.28;
+          s.e += (r.e - s.e) * k;
+          s.n += (r.n - s.n) * k;
+          s.u += (r.u - s.u) * k;
+          const len = Math.hypot(s.e, s.n, s.u) || 1;
+          s.e /= len;
+          s.n /= len;
+          s.u /= len;
+        }
       }
       const aa = Astronomy.enuToAltAz(state.smoothSensorENU);
       state.viewAz = Astronomy.normalizeDeg(aa.az + state.compassOffsetDeg);
