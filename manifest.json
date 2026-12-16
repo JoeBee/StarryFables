@@ -1,0 +1,26 @@
+{
+  "name": "Starry Fables — Sky Guide & Ancient Constellation Stories",
+  "short_name": "Starry Fables",
+  "description": "Point your phone at the night sky to discover constellations and listen to the ancient stories of how they wound up in the stars.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b1a",
+  "theme_color": "#08122b",
+  "categories": ["education", "entertainment", "kids"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

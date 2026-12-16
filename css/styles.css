@@ -1,0 +1,1340 @@
+/* ==========================================================================
+   Starry Fables — Celestial Storybook PWA Styles
+   Plain Vanilla CSS — Night-sky indigo, starlight gold, nebula teal,
+   mobile-first touch ergonomics, and Red Night-Vision Astronomer Mode.
+   ========================================================================== */
+
+:root {
+  --bg-deep: #050a18;
+  --bg-panel: rgba(10, 18, 42, 0.84);
+  --bg-panel-solid: #0c1633;
+  --bg-card: rgba(18, 30, 64, 0.72);
+  --border-soft: rgba(160, 198, 255, 0.2);
+  --border-gold: rgba(246, 201, 107, 0.55);
+
+  --text-main: #f5f7ff;
+  --text-muted: #a9bcdf;
+  --text-dim: #7b90b8;
+
+  --gold: #f6c96b;
+  --gold-bright: #ffe39b;
+  --gold-glow: rgba(246, 201, 107, 0.36);
+  --teal: #62d8ee;
+  --success: #5ce0a8;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --shadow-lg: 0 18px 46px rgba(2, 6, 18, 0.72);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Red Night-Vision Mode — preserves dark-adapted vision outdoors! */
+body.night-vision {
+  --bg-deep: #0b0102;
+  --bg-panel: rgba(28, 4, 6, 0.9);
+  --bg-panel-solid: #1e0305;
+  --bg-card: rgba(45, 7, 10, 0.78);
+  --border-soft: rgba(255, 90, 80, 0.25);
+  --border-gold: rgba(255, 105, 90, 0.65);
+
+  --text-main: #ffb8b0;
+  --text-muted: #d67a72;
+  --text-dim: #9e4b45;
+
+  --gold: #ff6e5e;
+  --gold-bright: #ff9c90;
+  --gold-glow: rgba(255, 90, 75, 0.38);
+  --teal: #ff8578;
+  --success: #ff7e70;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Live Sky Stage (AR Video + Canvas)
+   -------------------------------------------------------------------------- */
+#sky-stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#ar-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+#ar-video.active {
+  opacity: 1;
+}
+
+#sky-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+#sky-canvas:active {
+  cursor: grabbing;
+}
+
+/* --------------------------------------------------------------------------
+   Top HUD Bar
+   -------------------------------------------------------------------------- */
+.hud-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(12px + var(--safe-top)) 14px 10px;
+  background: linear-gradient(180deg, rgba(4, 8, 22, 0.72) 0%, rgba(4, 8, 22, 0) 100%);
+  pointer-events: none;
+}
+
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.brand-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px 6px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.2s, transform 0.15s;
+}
+
+.brand-chip:hover {
+  border-color: var(--border-gold);
+}
+
+.brand-chip:active {
+  transform: scale(0.97);
+}
+
+.brand-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--gold);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.brand-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--gold-bright);
+}
+
+.brand-progress {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.telemetry-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 0.78rem;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal);
+  flex-shrink: 0;
+}
+
+.mode-dot.live {
+  background: var(--success);
+  box-shadow: 0 0 9px var(--success);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-main);
+  transition: border-color 0.2s, background 0.2s, transform 0.15s, color 0.2s;
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-btn:hover {
+  border-color: var(--border-gold);
+  color: var(--gold-bright);
+}
+
+.icon-btn:active {
+  transform: scale(0.93);
+}
+
+.icon-btn.active {
+  background: rgba(246, 201, 107, 0.2);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  box-shadow: 0 0 14px var(--gold-glow);
+}
+
+/* --------------------------------------------------------------------------
+   Guided Target Banner (when finding a constellation from the Atlas)
+   -------------------------------------------------------------------------- */
+.guide-banner {
+  position: fixed;
+  top: calc(64px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px 7px 15px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  font-size: 0.82rem;
+  color: var(--gold-bright);
+  max-width: calc(100vw - 24px);
+}
+
+.guide-banner-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  font-size: 0.9rem;
+}
+
+/* --------------------------------------------------------------------------
+   Toast Message
+   -------------------------------------------------------------------------- */
+.toast {
+  position: fixed;
+  top: calc(68px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--border-gold);
+  color: var(--text-main);
+  font-size: 0.84rem;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  text-align: center;
+  max-width: min(92vw, 420px);
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Step 1 Bottom Action Dock (Aiming at the Sky)
+   -------------------------------------------------------------------------- */
+.sky-dock {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px calc(18px + var(--safe-bottom));
+  background: linear-gradient(0deg, rgba(4, 8, 22, 0.84) 0%, rgba(4, 8, 22, 0) 100%);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.sky-dock.dock-hidden {
+  opacity: 0;
+  transform: translateY(28px);
+  pointer-events: none;
+}
+
+.sky-dock > * {
+  pointer-events: auto;
+}
+
+.sky-dock.dock-hidden > * {
+  pointer-events: none;
+}
+
+.aim-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  transition: border-color 0.25s, color 0.25s, box-shadow 0.25s;
+}
+
+.aim-hint.spotted {
+  border-color: var(--border-gold);
+  color: var(--gold-bright);
+  box-shadow: 0 0 18px rgba(246, 201, 107, 0.22);
+}
+
+.aim-spark {
+  font-size: 0.95rem;
+}
+
+.dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.dock-side-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 66px;
+  height: 54px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-main);
+  font-size: 0.7rem;
+  font-weight: 600;
+  transition: border-color 0.2s, transform 0.15s, color 0.2s;
+}
+
+.dock-side-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dock-side-btn:hover {
+  border-color: var(--border-gold);
+  color: var(--gold-bright);
+}
+
+.dock-side-btn:active {
+  transform: scale(0.95);
+}
+
+.dock-side-btn.active {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(246, 201, 107, 0.18);
+}
+
+.reveal-btn {
+  flex: 1;
+  max-width: 248px;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #f6c96b 0%, #e59e3e 100%);
+  color: #161006;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 28px rgba(246, 201, 107, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 0.18s ease, box-shadow 0.25s ease, filter 0.2s;
+}
+
+body.night-vision .reveal-btn {
+  background: linear-gradient(135deg, #c9332b 0%, #8f1d18 100%);
+  color: #ffe2de;
+  box-shadow: 0 8px 24px rgba(220, 45, 35, 0.45);
+}
+
+.reveal-btn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.reveal-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.reveal-btn:active {
+  transform: scale(0.96);
+}
+
+.reveal-btn.pulse {
+  animation: goldPulse 2.2s infinite ease-in-out;
+}
+
+@keyframes goldPulse {
+  0%,
+  100% {
+    box-shadow: 0 8px 26px rgba(246, 201, 107, 0.4), 0 0 0 0 rgba(246, 201, 107, 0.42);
+  }
+  50% {
+    box-shadow: 0 10px 32px rgba(246, 201, 107, 0.62), 0 0 0 10px rgba(246, 201, 107, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Step 2 Constellation Guide Sheet (Slides up when Revealed)
+   -------------------------------------------------------------------------- */
+.guide-sheet {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + var(--safe-bottom));
+  transform: translateX(-50%) translateY(115%);
+  z-index: 30;
+  width: min(560px, calc(100vw - 20px));
+  max-height: min(62vh, 520px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.guide-sheet.open {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.guide-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guide-emblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+  background: radial-gradient(circle at 30% 30%, rgba(246, 201, 107, 0.26), rgba(98, 216, 238, 0.12));
+  border: 1px solid var(--border-gold);
+  flex-shrink: 0;
+}
+
+.guide-titles {
+  min-width: 0;
+}
+
+.guide-name {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  line-height: 1.15;
+}
+
+.guide-meaning {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.guide-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Iconic Story Speaker Button! */
+.fable-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #f6c96b 0%, #e6a03f 100%);
+  color: #1a1205;
+  font-size: 0.88rem;
+  font-weight: 800;
+  box-shadow: 0 5px 20px rgba(246, 201, 107, 0.4);
+  transition: transform 0.16s, filter 0.2s, box-shadow 0.2s;
+}
+
+body.night-vision .fable-play-btn {
+  background: linear-gradient(135deg, #c9332b 0%, #8f1d18 100%);
+  color: #ffe2de;
+  box-shadow: 0 5px 18px rgba(210, 45, 35, 0.45);
+}
+
+.fable-play-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.fable-play-btn:hover {
+  filter: brightness(1.07);
+}
+
+.fable-play-btn:active {
+  transform: scale(0.95);
+}
+
+.fable-play-btn.playing {
+  animation: speakerPulse 1.5s infinite ease-in-out;
+}
+
+@keyframes speakerPulse {
+  0%,
+  100% {
+    box-shadow: 0 5px 18px var(--gold-glow), 0 0 0 0 var(--gold-glow);
+  }
+  50% {
+    box-shadow: 0 5px 24px var(--gold-glow), 0 0 0 8px rgba(246, 201, 107, 0);
+  }
+}
+
+.close-sheet-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  font-size: 1.25rem;
+  transition: background 0.2s, color 0.2s;
+}
+
+.close-sheet-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-main);
+}
+
+.guide-body {
+  padding: 12px 16px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meta-chip {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border-soft);
+  color: var(--text-muted);
+}
+
+.meta-chip.accent {
+  color: var(--teal);
+  border-color: rgba(98, 216, 238, 0.32);
+}
+
+/* Tabs inside Guide Card: Guide Tips vs Ancient Story */
+.guide-tabs {
+  display: flex;
+  gap: 6px;
+  background: rgba(4, 9, 22, 0.45);
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+}
+
+.guide-tab {
+  flex: 1;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: background 0.2s, color 0.2s;
+}
+
+.guide-tab.active {
+  background: rgba(246, 201, 107, 0.2);
+  color: var(--gold-bright);
+}
+
+.guide-info-box {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.guide-info-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+
+.guide-info-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+/* Story Read-Along Container */
+.story-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.story-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-pill-btn {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-soft);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-main);
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.mini-pill-btn:hover,
+.mini-pill-btn.active {
+  border-color: var(--gold);
+  background: rgba(246, 201, 107, 0.18);
+  color: var(--gold-bright);
+}
+
+.story-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--text-muted);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.story-sentence {
+  display: inline;
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 1px 2px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.story-sentence:hover {
+  color: var(--text-main);
+}
+
+.story-sentence.active-sentence {
+  background: rgba(246, 201, 107, 0.24);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+body.night-vision .story-sentence.active-sentence {
+  background: rgba(255, 95, 80, 0.3);
+  color: #ffe3df;
+}
+
+.guide-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px 13px;
+  border-top: 1px solid var(--border-soft);
+  background: rgba(4, 9, 24, 0.36);
+}
+
+.secondary-btn {
+  padding: 9px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.secondary-btn:hover {
+  border-color: var(--border-gold);
+  background: rgba(246, 201, 107, 0.14);
+  color: var(--gold-bright);
+}
+
+/* --------------------------------------------------------------------------
+   Modals (Welcome Overlay, Sky Atlas Drawer, Settings Drawer)
+   -------------------------------------------------------------------------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 6, 18, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Welcome Splash Card */
+.welcome-card {
+  width: min(460px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #0d193a 0%, #070e23 100%);
+  border: 1px solid var(--border-gold);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82);
+  text-align: center;
+}
+
+.welcome-hero {
+  position: relative;
+  width: 100%;
+  height: 225px;
+  overflow: hidden;
+}
+
+.welcome-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.welcome-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 14, 34, 0.08) 35%, #0a1430 100%);
+}
+
+.welcome-content {
+  padding: 6px 22px 24px;
+}
+
+.welcome-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background: linear-gradient(135deg, #fff3c7 0%, #f6c96b 55%, #7de4ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.welcome-subtitle {
+  margin: 6px 0 16px;
+  font-size: 0.93rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.welcome-step {
+  padding: 11px 8px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.welcome-step-icon {
+  font-size: 1.35rem;
+}
+
+.welcome-step-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.welcome-cta {
+  width: 100%;
+  padding: 15px 22px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #f6c96b 0%, #e49c3a 100%);
+  color: #191105;
+  font-size: 1.05rem;
+  font-weight: 800;
+  box-shadow: 0 10px 28px rgba(246, 201, 107, 0.42);
+  transition: transform 0.16s, filter 0.2s;
+}
+
+.welcome-cta:hover {
+  filter: brightness(1.06);
+}
+
+.welcome-cta:active {
+  transform: scale(0.97);
+}
+
+.welcome-note {
+  margin: 12px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+/* Sheet Drawers (Atlas & Settings) */
+.drawer-panel {
+  width: min(560px, 100%);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.drawer-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.drawer-body {
+  padding: 14px 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Atlas Progress & Search */
+.journal-progress {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+}
+
+.journal-progress-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--teal), var(--gold));
+  transition: width 0.35s ease;
+}
+
+.atlas-search {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-soft);
+  font-size: 0.9rem;
+  color: var(--text-main);
+}
+
+.atlas-search::placeholder {
+  color: var(--text-dim);
+}
+
+.filter-row {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.filter-pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.filter-pill.active {
+  background: rgba(246, 201, 107, 0.2);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.atlas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.atlas-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  transition: border-color 0.2s;
+}
+
+.atlas-item:hover {
+  border-color: var(--border-gold);
+}
+
+.atlas-item-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.atlas-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-soft);
+  flex-shrink: 0;
+}
+
+.atlas-item-info {
+  min-width: 0;
+}
+
+.atlas-item-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.heard-badge {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(246, 201, 107, 0.22);
+  color: var(--gold-bright);
+}
+
+.atlas-item-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.vis-tag {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.atlas-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.atlas-btn {
+  padding: 7px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(246, 201, 107, 0.16);
+  border: 1px solid var(--border-gold);
+  color: var(--gold-bright);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.atlas-btn:hover {
+  background: rgba(246, 201, 107, 0.28);
+}
+
+.atlas-listen-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-soft);
+  color: var(--text-main);
+}
+
+.atlas-listen-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+/* Settings Controls */
+.setting-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+}
+
+.setting-section-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--gold);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-label strong {
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.setting-label span {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Toggle Switch */
+.toggle-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--border-soft);
+  transition: background 0.2s;
+  cursor: pointer;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(20px);
+  background: #140e04;
+}
+
+.setting-select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(5, 10, 26, 0.75);
+  border: 1px solid var(--border-soft);
+  color: var(--text-main);
+  font-size: 0.86rem;
+}
+
+.setting-range {
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.preset-btn {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.preset-btn.active,
+.preset-btn:hover {
+  border-color: var(--gold);
+  background: rgba(246, 201, 107, 0.18);
+  color: var(--gold-bright);
+}
+
+/* Responsive tweaks for compact phones */
+@media (max-width: 520px) {
+  .brand-title {
+    font-size: 0.8rem;
+  }
+
+  .telemetry-pill {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .fable-play-btn {
+    padding: 9px 12px;
+    font-size: 0.8rem;
+  }
+
+  .guide-name {
+    font-size: 1.1rem;
+  }
+
+  .welcome-hero {
+    height: 190px;
+  }
+}

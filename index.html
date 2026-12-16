@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Starry Fables — Live Night Sky &amp; Ancient Constellation Stories</title>
+  <meta name="description" content="Point your phone at the night sky to discover constellations and listen to the ancient stories of how they wound up among the stars." />
+  <meta name="theme-color" content="#08122b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Starry Fables" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Full-Screen Live Sky View -->
+  <main id="sky-stage" aria-label="Interactive night sky viewer">
+    <video id="ar-video" playsinline muted autoplay aria-hidden="true"></video>
+    <canvas id="sky-canvas"></canvas>
+  </main>
+
+  <!-- Top Minimal HUD -->
+  <header class="hud-top">
+    <button id="open-atlas-brand" class="brand-chip" type="button" aria-label="Open Sky Atlas and Fable Journal">
+      <img src="./assets/icons/icon-192.png" alt="" class="brand-avatar" />
+      <span class="brand-text">
+        <span class="brand-title">Starry Fables</span>
+        <span id="hud-progress-label" class="brand-progress">★ 0 / 24 Fables</span>
+      </span>
+    </button>
+
+    <div class="telemetry-pill" aria-live="polite" title="Current sky direction and elevation">
+      <span id="mode-dot" class="mode-dot"></span>
+      <span id="hud-direction">S 180° • Alt 38°</span>
+    </div>
+
+    <div class="hud-actions">
+      <button id="sensor-toggle-btn" class="icon-btn" type="button" aria-label="Toggle live phone sky sensors" title="Live Phone Sensors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+        </svg>
+      </button>
+
+      <button id="night-vision-btn" class="icon-btn" type="button" aria-label="Toggle Red Night-Vision Mode" title="Red Night-Vision Mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+
+      <button id="open-settings-btn" class="icon-btn" type="button" aria-label="Open Settings" title="Sky &amp; Audio Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Active Guided Locator Pill -->
+  <div id="guide-banner" class="guide-banner hidden">
+    <span id="guide-banner-text">Following arrow to Orion</span>
+    <button id="guide-banner-close" class="guide-banner-close" type="button" aria-label="Cancel guidance">&times;</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Step 1 Bottom Action Dock -->
+  <section id="sky-dock" class="sky-dock" aria-label="Stargazing controls">
+    <div id="aim-hint" class="aim-hint">
+      <span class="aim-spark">✨</span>
+      <span id="aim-hint-text">Point at the sky or drag to explore</span>
+    </div>
+
+    <div class="dock-row">
+      <button id="open-atlas-btn" class="dock-side-btn" type="button" aria-label="Open Sky Atlas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          <circle cx="12" cy="9" r="1.5"></circle>
+          <circle cx="15" cy="12" r="1"></circle>
+          <path d="M12 9l3 3"></path>
+        </svg>
+        <span>Atlas</span>
+      </button>
+
+      <button id="reveal-btn" class="reveal-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"></path>
+        </svg>
+        <span id="reveal-btn-label">Reveal Guide</span>
+      </button>
+
+      <button id="ar-toggle-btn" class="dock-side-btn" type="button" aria-label="Toggle AR Camera Sky View">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <circle cx="12" cy="13" r="4"></circle>
+        </svg>
+        <span>Camera</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Step 2 Constellation Guide & Ancient Fable Sheet -->
+  <section id="guide-sheet" class="guide-sheet" aria-label="Constellation guide and story">
+    <div class="guide-header">
+      <div class="guide-title-group">
+        <div id="guide-emblem" class="guide-emblem" aria-hidden="true">✨</div>
+        <div class="guide-titles">
+          <h2 id="guide-name" class="guide-name">Orion</h2>
+          <p id="guide-meaning" class="guide-meaning">The Great Hunter</p>
+        </div>
+      </div>
+
+      <div class="guide-header-actions">
+        <button id="fable-play-btn" class="fable-play-btn" type="button" aria-label="Listen to ancient constellation fable">
+          <svg id="fable-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span id="fable-play-label">Hear Fable</span>
+        </button>
+
+        <button id="close-guide-btn" class="close-sheet-btn" type="button" aria-label="Close constellation guide">&times;</button>
+      </div>
+    </div>
+
+    <div class="guide-body">
+      <div id="guide-chips" class="guide-chips"></div>
+
+      <div class="guide-tabs" role="tablist">
+        <button id="tab-guide" class="guide-tab active" type="button" role="tab" aria-selected="true">Stargazing Guide</button>
+        <button id="tab-story" class="guide-tab" type="button" role="tab" aria-selected="false">Ancient Fable</button>
+      </div>
+
+      <!-- Tab 1: Stargazing Guide -->
+      <div id="panel-guide" role="tabpanel">
+        <div class="guide-info-box" style="margin-bottom: 10px;">
+          <div class="guide-info-label">🔭 How to Spot It</div>
+          <p id="guide-spot-tip" class="guide-info-text"></p>
+        </div>
+        <div class="guide-info-box">
+          <div class="guide-info-label">🌟 Cosmic Fun Fact</div>
+          <p id="guide-fun-fact" class="guide-info-text"></p>
+        </div>
+      </div>
+
+      <!-- Tab 2: Read-Aloud Ancient Story -->
+      <div id="panel-story" class="hidden" role="tabpanel">
+        <div class="guide-info-box">
+          <div class="story-controls">
+            <div class="story-ctrl-group">
+              <button id="story-replay-btn" class="mini-pill-btn" type="button">↺ Restart</button>
+              <button id="story-stop-btn" class="mini-pill-btn" type="button">■ Stop</button>
+            </div>
+            <div class="story-ctrl-group" aria-label="Narration speed">
+              <button class="mini-pill-btn speed-btn" data-rate="0.82" type="button">0.8×</button>
+              <button class="mini-pill-btn speed-btn active" data-rate="0.96" type="button">1×</button>
+              <button class="mini-pill-btn speed-btn" data-rate="1.15" type="button">1.15×</button>
+            </div>
+          </div>
+          <p id="story-text" class="story-text"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide-footer">
+      <button id="back-to-sky-btn" class="secondary-btn" type="button">← Back to Sky</button>
+      <button id="next-constellation-btn" class="secondary-btn" type="button">Next Visible Star Story →</button>
+    </div>
+  </section>
+
+  <!-- Welcome Overlay -->
+  <div id="welcome-modal" class="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="welcome-card">
+      <div class="welcome-hero">
+        <img src="./StarryFables2.jpg" alt="A young stargazer looking up at magical glowing constellations in the night sky" />
+      </div>
+      <div class="welcome-content">
+        <h1 id="welcome-title" class="welcome-title">Starry Fables</h1>
+        <p class="welcome-subtitle">
+          Point your phone at the night sky to discover real constellations and listen to the ancient myths of how they wound up among the stars.
+        </p>
+
+        <div class="welcome-steps">
+          <div class="welcome-step">
+            <span class="welcome-step-icon">📱</span>
+            <span class="welcome-step-label">1. Point at the Sky</span>
+          </div>
+          <div class="welcome-step">
+            <span class="welcome-step-icon">✨</span>
+            <span class="welcome-step-label">2. Tap Reveal Guide</span>
+          </div>
+          <div class="welcome-step">
+            <span class="welcome-step-icon">🔊</span>
+            <span class="welcome-step-label">3. Hear Ancient Fable</span>
+          </div>
+        </div>
+
+        <button id="start-stargazing-btn" class="welcome-cta" type="button">
+          ✨ Begin Stargazing
+        </button>
+        <p class="welcome-note">
+          All 24 constellations &amp; stories are stored locally for offline stargazing. Works with phone sensors or touch/mouse drag!
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sky Atlas & Fable Journal Modal -->
+  <div id="atlas-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="atlas-title">
+    <div class="drawer-panel">
+      <div class="drawer-header">
+        <h2 id="atlas-title" class="drawer-title">📖 Sky Atlas &amp; Fable Journal</h2>
+        <button id="close-atlas-btn" class="close-sheet-btn" type="button" aria-label="Close Sky Atlas">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <div class="journal-progress">
+          <div class="journal-progress-top">
+            <span>Constellation Fables Heard</span>
+            <span id="atlas-progress-count">0 / 24</span>
+          </div>
+          <div class="progress-track">
+            <div id="atlas-progress-bar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <input id="atlas-search" class="atlas-search" type="search" placeholder="Search constellations, stars, or myths (e.g. Bear, Sirius, Dragon)..." autocomplete="off" />
+
+        <div class="filter-row" id="atlas-filters">
+          <button class="filter-pill active" data-filter="visible" type="button">Visible Now</button>
+          <button class="filter-pill" data-filter="all" type="button">All 24</button>
+          <button class="filter-pill" data-filter="north" type="button">Northern</button>
+          <button class="filter-pill" data-filter="south" type="button">Southern</button>
+        </div>
+
+        <div id="atlas-list" class="atlas-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="drawer-panel">
+      <div class="drawer-header">
+        <h2 id="settings-title" class="drawer-title">⚙️ Sky &amp; Storyteller Settings</h2>
+        <button id="close-settings-btn" class="close-sheet-btn" type="button" aria-label="Close Settings">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <!-- Viewing & Sensors -->
+        <div class="setting-section">
+          <div class="setting-section-title">Sky View &amp; Sensors</div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Live Phone Sky Sensors</strong>
+              <span id="sensor-status-desc">Point your phone to match the real sky</span>
+            </div>
+            <label class="toggle-switch">
+              <input id="set-sensors" type="checkbox" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Red Night-Vision Mode</strong>
+              <span>Protects dark-adapted eyes outdoors</span>
+            </div>
+            <label class="toggle-switch">
+              <input id="set-night-vision" type="checkbox" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Show All Constellation Lines</strong>
+              <span>Keep faint lines visible across the whole sky</span>
+            </div>
+            <label class="toggle-switch">
+              <input id="set-all-lines" type="checkbox" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Show Altitude Sky Grid</strong>
+              <span>30° / 60° elevation circles &amp; Zenith marker</span>
+            </div>
+            <label class="toggle-switch">
+              <input id="set-sky-grid" type="checkbox" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div>
+            <div class="setting-row" style="margin-bottom: 4px;">
+              <strong style="font-size: 0.84rem;">Field of View (Zoom)</strong>
+              <span id="fov-value" style="font-size: 0.8rem; color: var(--gold);">65°</span>
+            </div>
+            <input id="set-fov" class="setting-range" type="range" min="40" max="90" step="1" value="65" />
+          </div>
+
+          <div>
+            <div class="setting-row" style="margin-bottom: 4px;">
+              <strong style="font-size: 0.84rem;">Compass Offset Calibration</strong>
+              <span id="compass-offset-value" style="font-size: 0.8rem; color: var(--gold);">0°</span>
+            </div>
+            <input id="set-compass-offset" class="setting-range" type="range" min="-180" max="180" step="1" value="0" />
+          </div>
+        </div>
+
+        <!-- Location & Time Travel -->
+        <div class="setting-section">
+          <div class="setting-section-title">Location &amp; Sky Time Travel</div>
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong id="location-display">Default Sky (40.0°N, 74.0°W)</strong>
+              <span id="sky-time-display">Live Clock</span>
+            </div>
+            <button id="detect-location-btn" class="secondary-btn" type="button">📍 Use GPS</button>
+          </div>
+
+          <div class="preset-grid" id="time-presets">
+            <button class="preset-btn active" data-preset="live" type="button">🕒 Live Right Now</button>
+            <button class="preset-btn" data-preset="tonight" type="button">🌙 Tonight 9:30 PM</button>
+            <button class="preset-btn" data-preset="winter" type="button">❄️ Winter Sky (Orion)</button>
+            <button class="preset-btn" data-preset="spring" type="button">🌸 Spring Sky (Leo)</button>
+            <button class="preset-btn" data-preset="summer" type="button">☀️ Summer (Scorpius)</button>
+            <button class="preset-btn" data-preset="south" type="button">🧭 Southern Sky (Crux)</button>
+          </div>
+        </div>
+
+        <!-- Storyteller Audio -->
+        <div class="setting-section">
+          <div class="setting-section-title">Storyteller Narration</div>
+          <div>
+            <label for="set-voice" style="display:block; font-size:0.84rem; font-weight:700; margin-bottom:6px;">Narrator Voice</label>
+            <select id="set-voice" class="setting-select">
+              <option value="">Auto (Best Local Voice)</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Magical Starlight Chimes</strong>
+              <span>Gentle harp tones when revealing constellations</span>
+            </div>
+            <label class="toggle-switch">
+              <input id="set-chimes" type="checkbox" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Install PWA Banner (shown automatically when browser supports install) -->
+        <div id="install-pwa-section" class="setting-section hidden">
+          <div class="setting-section-title">Install App for Offline Stargazing</div>
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Add Starry Fables to Home Screen</strong>
+              <span>Works offline under dark skies with no cell signal</span>
+            </div>
+            <button id="install-pwa-btn" class="atlas-btn" type="button">📲 Install</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vanilla JS Modules (No frameworks, no bundler required) -->
+  <script src="./js/astronomy.js"></script>
+  <script src="./js/constellations.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/sky-renderer.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
