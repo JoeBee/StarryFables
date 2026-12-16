@@ -136,29 +136,34 @@ const SkyRenderer = (() => {
   }
 
   /**
-   * Draw a light Celestial Coordinate Grid (Declination latitude parallels
-   * and Right Ascension longitude meridians) visible in both Sky and AR Camera views.
+   * Draw a light Celestial Coordinate Grid (Declination latitude parallels every 15°
+   * and Right Ascension longitude meridians every 1h / 15°), clearly visible on both
+   * desktop and high-DPI phone screens in Sky View and AR Camera mode.
    */
   function drawSkyGrid(lstDeg, latDeg, basis, cx, cy, scale, options) {
     if (!options.showGrid) return;
     const { nightVision, arMode } = options;
 
-    const lineAlpha = arMode ? 0.22 : 0.14;
-    const eqAlpha = arMode ? 0.36 : 0.25;
-    const labelAlpha = arMode ? 0.68 : 0.52;
+    const minorAlpha = arMode ? 0.24 : 0.15;
+    const majorAlpha = arMode ? 0.42 : 0.28;
+    const eqAlpha = arMode ? 0.62 : 0.44;
+    const labelAlpha = arMode ? 0.85 : 0.72;
 
-    const strokeNormal = nightVision
-      ? `rgba(255, 95, 85, ${lineAlpha})`
-      : `rgba(145, 195, 255, ${lineAlpha})`;
+    const strokeMinor = nightVision
+      ? `rgba(255, 95, 85, ${minorAlpha})`
+      : `rgba(145, 200, 255, ${minorAlpha})`;
+    const strokeMajor = nightVision
+      ? `rgba(255, 105, 95, ${majorAlpha})`
+      : `rgba(155, 210, 255, ${majorAlpha})`;
     const strokeEquator = nightVision
-      ? `rgba(255, 115, 100, ${eqAlpha})`
-      : `rgba(120, 215, 245, ${eqAlpha})`;
+      ? `rgba(255, 125, 110, ${eqAlpha})`
+      : `rgba(120, 224, 255, ${eqAlpha})`;
     const labelColor = nightVision
-      ? `rgba(255, 130, 120, ${labelAlpha})`
-      : `rgba(175, 215, 255, ${labelAlpha})`;
+      ? `rgba(255, 145, 135, ${labelAlpha})`
+      : `rgba(195, 228, 255, ${labelAlpha})`;
     const eqLabelColor = nightVision
-      ? `rgba(255, 150, 135, ${Math.min(0.85, labelAlpha + 0.15)})`
-      : `rgba(155, 232, 255, ${Math.min(0.85, labelAlpha + 0.15)})`;
+      ? `rgba(255, 170, 155, ${Math.min(0.95, labelAlpha + 0.12)})`
+      : `rgba(160, 240, 255, ${Math.min(0.95, labelAlpha + 0.12)})`;
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -194,8 +199,8 @@ const SkyRenderer = (() => {
       ctx.stroke();
     }
 
-    // 1. Declination (Celestial Latitude) parallels every 30°
-    const decParallels = [-60, -30, 0, 30, 60];
+    // 1. Declination (Celestial Latitude) parallels every 15°
+    const decParallels = [-75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75];
     for (const decDeg of decParallels) {
       const pts = [];
       for (let step = 0; step <= 96; step++) {
@@ -203,28 +208,31 @@ const SkyRenderer = (() => {
         const aa = Astronomy.raDecToAltAz(raHours, decDeg, lstDeg, latDeg);
         pts.push(Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale));
       }
-      ctx.strokeStyle = decDeg === 0 ? strokeEquator : strokeNormal;
-      ctx.lineWidth = decDeg === 0 ? 1.25 : 0.9;
+      const isMajor = decDeg % 30 === 0;
+      ctx.strokeStyle = decDeg === 0 ? strokeEquator : isMajor ? strokeMajor : strokeMinor;
+      ctx.lineWidth = decDeg === 0 ? 1.5 : isMajor ? 1.15 : 0.85;
       strokeCurve(pts);
     }
 
-    // 2. Right Ascension (Celestial Longitude) meridians every 2h (30°)
-    ctx.strokeStyle = strokeNormal;
-    ctx.lineWidth = 0.9;
-    for (let raHours = 0; raHours < 24; raHours += 2) {
+    // 2. Right Ascension (Celestial Longitude) meridians every 1h (15°)
+    for (let raHours = 0; raHours < 24; raHours += 1) {
       const pts = [];
-      for (let decDeg = -80; decDeg <= 80; decDeg += 4) {
+      const maxDec = raHours % 2 === 0 ? 80 : 75;
+      for (let decDeg = -maxDec; decDeg <= maxDec; decDeg += 5) {
         const aa = Astronomy.raDecToAltAz(raHours, decDeg, lstDeg, latDeg);
         pts.push(Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale));
       }
+      const isMajor = raHours % 2 === 0;
+      ctx.strokeStyle = isMajor ? strokeMajor : strokeMinor;
+      ctx.lineWidth = isMajor ? 1.15 : 0.8;
       strokeCurve(pts);
     }
 
-    // 3. Subtle RA (Longitude) & Dec (Latitude) labels at visible grid crossings
+    // 3. Crisp coordinate labels at visible grid intersections
     const placedLabels = [];
     function placeLabel(text, x, y, color) {
-      if (x < 32 || x > width - 32 || y < 68 || y > height - 110) return;
-      const box = { x1: x - 26, y1: y - 10, x2: x + 26, y2: y + 10 };
+      if (x < 30 || x > width - 30 || y < 68 || y > height - 110) return;
+      const box = { x1: x - 28, y1: y - 10, x2: x + 28, y2: y + 10 };
       if (
         placedLabels.some(
           (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
@@ -233,22 +241,26 @@ const SkyRenderer = (() => {
         return;
       }
       placedLabels.push(box);
+      ctx.fillStyle = 'rgba(4, 8, 22, 0.62)';
+      ctx.fillText(text, x + 1, y + 1);
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
     }
 
-    // Label Declination latitude lines along every 4h meridian and RA longitude lines along 0°, ±30°, ±60°
     for (let raHours = 0; raHours < 24; raHours += 2) {
-      for (const decDeg of [0, 30, -30, 60, -60]) {
+      for (const decDeg of [0, 30, -30, 60, -60, 15, -15, 45, -45]) {
         const aa = Astronomy.raDecToAltAz(raHours, decDeg, lstDeg, latDeg);
         const p = Astronomy.projectENU(Astronomy.altAzToENU(aa.az, aa.alt), basis, cx, cy, scale);
         if (!p || p.dz <= 0.15) continue;
 
         if (decDeg === 0) {
           placeLabel(`${raHours}h  0°`, p.x, p.y - 9, eqLabelColor);
-        } else if (raHours % 4 === 0) {
+        } else if (decDeg % 30 === 0) {
           const decText = decDeg > 0 ? `+${decDeg}°` : `${decDeg}°`;
           placeLabel(`${raHours}h ${decText}`, p.x, p.y - 9, labelColor);
+        } else if (raHours % 4 === 0) {
+          const decText = decDeg > 0 ? `+${decDeg}°` : `${decDeg}°`;
+          placeLabel(`${decText}`, p.x, p.y - 9, labelColor);
         }
       }
     }
@@ -265,7 +277,7 @@ const SkyRenderer = (() => {
       if (p.x < 24 || p.x > width - 24 || p.y < 60 || p.y > height - 90) continue;
 
       ctx.strokeStyle = strokeEquator;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
       ctx.stroke();

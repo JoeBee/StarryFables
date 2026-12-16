@@ -140,6 +140,7 @@
     setChimes: document.getElementById('set-chimes'),
     installPwaSection: document.getElementById('install-pwa-section'),
     installPwaBtn: document.getElementById('install-pwa-btn'),
+    forceRefreshBtn: document.getElementById('force-refresh-btn'),
   };
 
   let toastTimer = null;
@@ -1307,6 +1308,26 @@
       }
     });
 
+    // One-tap Force Refresh (clears offline caches & reloads latest deployment)
+    if (el.forceRefreshBtn) {
+      el.forceRefreshBtn.addEventListener('click', async () => {
+        showToast('Refreshing Starry Fables from server...');
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+          }
+        } catch {
+          // Proceed to reload even if storage APIs fail
+        }
+        window.location.reload();
+      });
+    }
+
     // Escape key closes open overlays cleanly
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -1323,8 +1344,28 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !reloaded) {
+          reloaded = true;
+          window.location.reload();
+        }
+      });
+
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker
+          .register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => {
+            reg.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                reg.update().catch(() => {});
+              }
+            });
+          })
+          .catch(() => {});
       });
     }
   }
