@@ -4,7 +4,7 @@
  * so stargazing works reliably even far away from Wi-Fi or cell service.
  */
 
-const CACHE_NAME = 'starry-fables-v6';
+const CACHE_NAME = 'starry-fables-v7';
 
 const APP_ASSETS = [
   './',
@@ -23,6 +23,9 @@ const APP_ASSETS = [
   './assets/welcome-hero.jpg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-192.png',
+  './assets/icons/icon-maskable-512.png',
+  './assets/icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
