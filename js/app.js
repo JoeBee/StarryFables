@@ -75,6 +75,7 @@
     arVideo: document.getElementById('ar-video'),
 
     // Top HUD
+    hudTop: document.querySelector('.hud-top'),
     openAtlasBrand: document.getElementById('open-atlas-brand'),
     hudProgressLabel: document.getElementById('hud-progress-label'),
     modeDot: document.getElementById('mode-dot'),
@@ -446,6 +447,16 @@
         }
       });
     });
+  }
+
+  function syncSolarBoxPosition() {
+    if (!el.solarInfoBox || !el.hudTop) return;
+    if (typeof el.hudTop.getBoundingClientRect === 'function') {
+      const rect = el.hudTop.getBoundingClientRect();
+      if (rect && rect.bottom > 0) {
+        el.solarInfoBox.style.top = `${Math.ceil(rect.bottom + 8)}px`;
+      }
+    }
   }
 
   function getSolarSystem(force = false) {
@@ -1290,7 +1301,7 @@
             startGuidance(body);
             showToast(`Follow the arrow to aim your phone at ${body.name}!`);
           } else {
-            aimAtConstellation(body, true, () => revealSolarSystemBody(body, false));
+            aimAtConstellation(body, true);
           }
         }
       });
@@ -1316,7 +1327,7 @@
             startGuidance(target);
             showToast(`Follow the arrow to aim your phone at ${target.name}!`);
           } else {
-            aimAtConstellation(target, true, () => revealConstellation(target, false));
+            aimAtConstellation(target, true);
           }
         }
       });
@@ -1416,7 +1427,7 @@
       if (!pointers.has(e.pointerId)) return;
       pointers.delete(e.pointerId);
 
-      // Treat clean short tap as picking the Moon, a planet, or a constellation in the sky!
+      // Treat clean short tap as aiming at the Moon, a planet, or a constellation (Reveal Guide only opens when clicked)
       if (pointers.size === 0 && isDragging && totalDragPx < 9) {
         const pickedBody = state.showSolarSystem
           ? SkyRenderer.pickSolarSystemAt(e.clientX, e.clientY, 42)
@@ -1424,18 +1435,14 @@
         if (pickedBody) {
           StoryAudio.unlockAudio();
           if (!state.sensorMode) {
-            aimAtConstellation(pickedBody, true, () => revealSolarSystemBody(pickedBody, false));
-          } else {
-            revealSolarSystemBody(pickedBody, false);
+            aimAtConstellation(pickedBody, true);
           }
         } else {
           const picked = SkyRenderer.pickConstellationAt(e.clientX, e.clientY, 72);
           if (picked) {
             StoryAudio.unlockAudio();
             if (!state.sensorMode) {
-              aimAtConstellation(picked, true, () => revealConstellation(picked, false));
-            } else {
-              revealConstellation(picked, false);
+              aimAtConstellation(picked, true);
             }
           }
         }
@@ -1586,7 +1593,7 @@
       if (updated) state.revealedBody = updated;
     }
 
-    // If following a guided arrow and we've aimed right onto the target, celebrate!
+    // If following a guided arrow and we've aimed right onto the target, clear the arrow without auto-opening Reveal Guide
     if (state.guidedConstellation) {
       const gRa = state.guidedConstellation.center
         ? state.guidedConstellation.center.ra
@@ -1604,11 +1611,7 @@
       if (sep < 11) {
         const found = state.guidedConstellation;
         clearGuidance();
-        if (found.type === 'sun' || found.type === 'moon' || found.type === 'planet') {
-          revealSolarSystemBody(found, false);
-        } else {
-          revealConstellation(found, false);
-        }
+        showToast(`${found.name} in sights — tap Reveal Guide for details!`);
       }
     }
 
@@ -1617,6 +1620,13 @@
     const revealProgress = hasRevealed
       ? Astronomy.clamp((nowMs - state.revealStartMs) / 760, 0, 1)
       : 0;
+
+    const solarCardRect =
+      state.showSolarSystem &&
+      el.solarInfoBox &&
+      typeof el.solarInfoBox.getBoundingClientRect === 'function'
+        ? el.solarInfoBox.getBoundingClientRect()
+        : null;
 
     SkyRenderer.render({
       viewAz: state.viewAz,
@@ -1631,6 +1641,7 @@
       revealProgress,
       guidedConstellation: state.guidedConstellation,
       solarSystem,
+      solarCardRect,
       showSolarSystem: state.showSolarSystem,
       showAllLines: state.showAllLines,
       showGrid: state.showGrid,
@@ -1990,6 +2001,8 @@
     updateProgressUI();
     updateLocationDisplay();
     renderSolarInfoBox(true);
+    syncSolarBoxPosition();
+    window.addEventListener('resize', syncSolarBoxPosition);
     if (!handleDeepLinkFromURL()) {
       aimAtBestVisibleConstellation();
     }

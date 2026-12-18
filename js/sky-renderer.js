@@ -1204,7 +1204,7 @@ const SkyRenderer = (() => {
   /**
    * Draw a golden directional guide arrow pointing toward a chosen constellation or solar system body.
    */
-  function drawGuideArrow(target, lstDeg, latDeg, basis, cx, cy, scale, nowSec, nightVision) {
+  function drawGuideArrow(target, lstDeg, latDeg, basis, cx, cy, scale, nowSec, nightVision, solarCardRect = null) {
     if (!target) return;
     const ra = target.center ? target.center.ra : target.ra;
     const dec = target.center ? target.center.dec : target.dec;
@@ -1222,8 +1222,26 @@ const SkyRenderer = (() => {
 
     const orbitR = Math.min(width, height) * 0.32;
     const pulse = 1 + 0.05 * Math.sin(nowSec * 5);
-    const ax = cx + Math.cos(screenAngle) * orbitR * pulse;
-    const ay = cy + Math.sin(screenAngle) * orbitR * pulse;
+    let ax = cx + Math.cos(screenAngle) * orbitR * pulse;
+    let ay = cy + Math.sin(screenAngle) * orbitR * pulse;
+
+    // Keep the arrow & its label clear of the Sun, Moon & Planets card so it's never hidden behind it
+    if (solarCardRect && solarCardRect.width > 0 && solarCardRect.height > 0) {
+      const pad = 26;
+      const rLeft = solarCardRect.left - pad;
+      const rRight = solarCardRect.right + pad;
+      const rTop = solarCardRect.top - pad;
+      const rBottom = solarCardRect.bottom + pad;
+      if (ax >= rLeft && ax <= rRight && ay >= rTop && ay <= rBottom) {
+        const pushRightX = Math.min(width - 42, rRight + 10);
+        const pushBottomY = Math.min(height - 110, rBottom + 10);
+        if (Math.abs(pushRightX - ax) < Math.abs(pushBottomY - ay) && pushRightX < width - 50) {
+          ax = pushRightX;
+        } else {
+          ay = pushBottomY;
+        }
+      }
+    }
 
     ctx.save();
     ctx.translate(ax, ay);
@@ -1248,9 +1266,17 @@ const SkyRenderer = (() => {
     ctx.font = '700 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const lx = cx + Math.cos(screenAngle) * (orbitR - 34);
-    const ly = cy + Math.sin(screenAngle) * (orbitR - 34);
     const tw = ctx.measureText(label).width;
+    const lx = Astronomy.clamp(
+      ax - Math.cos(screenAngle) * 34,
+      tw / 2 + 16,
+      width - tw / 2 - 16
+    );
+    const ly = Astronomy.clamp(
+      ay - Math.sin(screenAngle) * 34,
+      72,
+      height - 110
+    );
 
     ctx.fillStyle = nightVision ? 'rgba(42, 6, 8, 0.86)' : 'rgba(10, 19, 44, 0.85)';
     roundRect(ctx, lx - tw / 2 - 10, ly - 12, tw + 20, 24, 12);
@@ -1282,6 +1308,7 @@ const SkyRenderer = (() => {
       revealProgress,
       guidedConstellation,
       solarSystem,
+      solarCardRect,
       showSolarSystem = true,
       showAllLines,
       showGrid,
@@ -1469,7 +1496,8 @@ const SkyRenderer = (() => {
         cy,
         scale,
         nowSec,
-        nightVision
+        nightVision,
+        solarCardRect
       );
     }
 
