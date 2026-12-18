@@ -1566,12 +1566,12 @@
         if (state.targetBodyMatch) {
           const b = state.targetBodyMatch.body;
           el.aimHint.classList.add('spotted');
-          el.aimHintText.textContent = `${b.name} in sights — tap Reveal Guide!`;
+          el.aimHintText.textContent = b.name;
           el.revealBtn.classList.add('pulse');
           el.revealBtnLabel.textContent = 'Reveal Guide';
         } else if (state.targetMatch) {
           el.aimHint.classList.add('spotted');
-          el.aimHintText.textContent = `${state.targetMatch.constellation.name} in sights — tap Reveal Guide!`;
+          el.aimHintText.textContent = state.targetMatch.constellation.name;
           el.revealBtn.classList.add('pulse');
           el.revealBtnLabel.textContent = 'Reveal Guide';
         } else {
