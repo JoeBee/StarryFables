@@ -975,6 +975,94 @@ body.night-vision .fable-play-btn {
   color: var(--gold-bright);
 }
 
+/* Share Modal */
+.share-panel {
+  max-width: 460px;
+}
+
+.share-preview-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, rgba(22, 38, 82, 0.85), rgba(10, 18, 42, 0.92));
+  border: 1px solid var(--border-gold);
+  box-shadow: 0 8px 26px rgba(2, 6, 18, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.share-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.share-preview-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background: radial-gradient(circle at 30% 30%, rgba(246, 201, 107, 0.28), rgba(98, 216, 238, 0.14));
+  border: 1px solid var(--border-gold);
+  flex-shrink: 0;
+}
+
+.share-preview-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.share-preview-sub {
+  font-size: 0.72rem;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.share-preview-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--text-main);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.share-preview-url {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: rgba(4, 8, 22, 0.55);
+  border: 1px solid var(--border-soft);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.share-actions-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-primary-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.share-action-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  padding: 11px 16px;
+}
+
 .guide-body {
   padding: 12px 16px 14px;
   overflow-y: auto;

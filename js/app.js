@@ -162,6 +162,13 @@
     installPwaSection: document.getElementById('install-pwa-section'),
     installPwaBtn: document.getElementById('install-pwa-btn'),
     forceRefreshBtn: document.getElementById('force-refresh-btn'),
+
+    shareModal: document.getElementById('share-modal'),
+    closeShareBtn: document.getElementById('close-share-btn'),
+    sharePreviewIcon: document.getElementById('share-preview-icon'),
+    sharePreviewTitle: document.getElementById('share-preview-title'),
+    sharePreviewText: document.getElementById('share-preview-text'),
+    shareCopyBtn: document.getElementById('share-copy-btn'),
   };
 
   let toastTimer = null;
@@ -175,49 +182,15 @@
   }
 
   /* ------------------------------------------------------------------------
-     Share Sky View / Constellation / Solar System Body
+     Unified App Share (Always shares the full Starry Fables invite)
      ------------------------------------------------------------------------ */
-  function buildSharePayload(preferRevealed = false) {
+  function buildSharePayload() {
     const baseUrl = `${window.location.origin}${window.location.pathname}`;
-    const activeBody =
-      state.revealedBody ||
-      (!preferRevealed && state.targetBodyMatch ? state.targetBodyMatch.body : null);
-    const activeConst =
-      state.revealedConstellation ||
-      (!preferRevealed && state.targetMatch ? state.targetMatch.constellation : null);
-
-    if (activeBody) {
-      const meta = SolarSystemData.getMeta(activeBody.id);
-      const icon = meta ? meta.symbol : '🪐';
-      const url = `${baseUrl}?body=${encodeURIComponent(activeBody.id)}`;
-      const subtitle =
-        activeBody.type === 'moon'
-          ? `${activeBody.phaseName} (${activeBody.illuminationPct}% lit)`
-          : meta
-            ? meta.meaning
-            : '';
-      return {
-        title: `${icon} ${activeBody.name} — Starry Fables`,
-        text: subtitle
-          ? `✨ ${icon} Track ${activeBody.name} (${subtitle}) live in the sky & hear its ancient story in Starry Fables! 🔭🌌`
-          : `✨ ${icon} Track ${activeBody.name} live in the sky & hear its ancient story in Starry Fables! 🔭🌌`,
-        url,
-      };
-    }
-
-    if (activeConst) {
-      const icon = activeConst.symbol || '✨';
-      const url = `${baseUrl}?constellation=${encodeURIComponent(activeConst.id)}`;
-      return {
-        title: `${icon} ${activeConst.name} (${activeConst.meaning}) — Starry Fables`,
-        text: `✨ ${icon} Spot ${activeConst.name}, ${activeConst.meaning}, in the live night sky & hear its ancient fable in Starry Fables! 🔭🌌`,
-        url,
-      };
-    }
-
     return {
+      icon: '🌌',
       title: '✨ Starry Fables — Live Night Sky, Planets & Ancient Fables',
-      text: '✨🌌 Point your phone at the stars! Discover all 88 constellations, track the live Sun, Moon & planets, and hear ancient sky fables — 100% free & offline! 🔭🪐',
+      text:
+        '✨🔭 Point your phone at the stars! Explore all 88 constellations, track the live Sun, Moon & planets with rise/set times, and listen to ancient sky fables — 100% free & offline! 🌙🪐📖',
       url: baseUrl,
     };
   }
@@ -239,22 +212,26 @@
     return ok;
   }
 
-  async function shareCurrentSky(preferRevealed = false) {
-    const payload = buildSharePayload(preferRevealed);
-    if (navigator.share) {
-      try {
-        await navigator.share(payload);
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
+  let activeSharePayload = null;
+
+  function openShareModal() {
+    const payload = buildSharePayload();
+    activeSharePayload = payload;
+
+    if (el.sharePreviewIcon) el.sharePreviewIcon.textContent = payload.icon;
+    if (el.sharePreviewTitle) el.sharePreviewTitle.textContent = payload.title;
+    if (el.sharePreviewText) el.sharePreviewText.textContent = payload.text;
+    if (el.shareModal) {
+      el.shareModal.classList.add('open');
     }
-    try {
-      await copyTextFallback(`${payload.text}\n${payload.url}`);
-      showToast('✨ Sky invite copied! Share it with fellow stargazers!');
-    } catch {
-      showToast(`Share URL: ${payload.url}`, 4200);
-    }
+  }
+
+  function closeShareModal() {
+    if (el.shareModal) el.shareModal.classList.remove('open');
+  }
+
+  function shareCurrentSky() {
+    openShareModal();
   }
 
   function handleDeepLinkFromURL() {
@@ -1738,7 +1715,7 @@
     });
 
     if (el.hudShareBtn) {
-      el.hudShareBtn.addEventListener('click', () => shareCurrentSky(false));
+      el.hudShareBtn.addEventListener('click', shareCurrentSky);
     }
 
     el.openSettingsBtn.addEventListener('click', () => {
@@ -1764,7 +1741,7 @@
     });
 
     if (el.guideShareBtn) {
-      el.guideShareBtn.addEventListener('click', () => shareCurrentSky(true));
+      el.guideShareBtn.addEventListener('click', shareCurrentSky);
     }
 
     el.closeGuideBtn.addEventListener('click', closeConstellationGuide);
@@ -1918,10 +1895,35 @@
       });
     }
 
+    // Share modal controls
+    if (el.closeShareBtn) {
+      el.closeShareBtn.addEventListener('click', closeShareModal);
+    }
+    if (el.shareModal) {
+      el.shareModal.addEventListener('click', (e) => {
+        if (e.target === el.shareModal) closeShareModal();
+      });
+    }
+    if (el.shareCopyBtn) {
+      el.shareCopyBtn.addEventListener('click', async () => {
+        const p = activeSharePayload || buildSharePayload();
+        const fullInvite = `${p.title}\n\n${p.text}\n\n${p.url}`;
+        try {
+          await copyTextFallback(fullInvite);
+          showToast('✨ Full invite & link copied to clipboard!');
+          closeShareModal();
+        } catch {
+          showToast('Could not copy automatically — select the text above.', 3500);
+        }
+      });
+    }
+
     // Escape key closes open overlays cleanly
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (el.settingsModal.classList.contains('open')) {
+        if (el.shareModal && el.shareModal.classList.contains('open')) {
+          closeShareModal();
+        } else if (el.settingsModal.classList.contains('open')) {
           el.settingsModal.classList.remove('open');
         } else if (el.atlasModal.classList.contains('open')) {
           closeAtlas();
