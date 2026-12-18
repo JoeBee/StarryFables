@@ -1571,7 +1571,7 @@
           el.revealBtnLabel.textContent = 'Reveal Guide';
         } else if (state.targetMatch) {
           el.aimHint.classList.add('spotted');
-          el.aimHintText.textContent = 'Constellation in sights — tap Reveal Guide!';
+          el.aimHintText.textContent = `${state.targetMatch.constellation.name} in sights — tap Reveal Guide!`;
           el.revealBtn.classList.add('pulse');
           el.revealBtnLabel.textContent = 'Reveal Guide';
         } else {
