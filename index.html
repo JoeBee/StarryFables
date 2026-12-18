@@ -48,11 +48,12 @@
     </div>
 
     <div class="hud-actions">
-      <button id="sensor-toggle-btn" class="icon-btn" type="button" aria-label="Toggle live phone sky sensors" title="Live Phone Sensors">
+      <button id="sensor-toggle-btn" class="track-pill-btn" type="button" aria-pressed="false" aria-label="Toggle live phone sky tracking" title="Turn Live Phone Tracking On or Off">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9"></circle>
           <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
         </svg>
+        <span id="sensor-toggle-label">Track: OFF</span>
       </button>
 
       <button id="night-vision-btn" class="icon-btn" type="button" aria-label="Toggle Red Night-Vision Mode" title="Red Night-Vision Mode">
@@ -436,7 +437,7 @@
           <div class="setting-section-title">App Updates &amp; Cache</div>
           <div class="setting-row">
             <div class="setting-label">
-              <strong>Starry Fables v24</strong>
+              <strong>Starry Fables v25</strong>
               <span>88 constellations, Sun/Moon/planets, invite share &amp; rise/set</span>
             </div>
             <button id="force-refresh-btn" class="secondary-btn" type="button">🔄 Force Refresh</button>

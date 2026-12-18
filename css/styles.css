@@ -278,6 +278,54 @@ select:focus-visible {
   box-shadow: 0 0 14px var(--gold-glow);
 }
 
+.track-pill-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s, transform 0.15s, color 0.2s, box-shadow 0.2s;
+}
+
+.track-pill-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.track-pill-btn:hover {
+  border-color: var(--border-gold);
+  color: var(--text-main);
+}
+
+.track-pill-btn:active {
+  transform: scale(0.95);
+}
+
+.track-pill-btn.active {
+  background: rgba(92, 224, 168, 0.2);
+  border-color: var(--success);
+  color: #dffef0;
+  box-shadow: 0 0 14px rgba(92, 224, 168, 0.34);
+}
+
+body.night-vision .track-pill-btn.active {
+  background: rgba(255, 110, 95, 0.24);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  box-shadow: 0 0 14px var(--gold-glow);
+}
+
 /* --------------------------------------------------------------------------
    Quick Info Box: Sun, Moon & Visible Planets (Rise, Set & Constellation)
    -------------------------------------------------------------------------- */
@@ -1754,6 +1802,18 @@ body.night-vision .story-sentence.active-sentence {
   .icon-btn {
     width: 36px;
     height: 36px;
+  }
+
+  .track-pill-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+    gap: 5px;
+  }
+
+  .track-pill-btn svg {
+    width: 15px;
+    height: 15px;
   }
 
   .fable-play-btn {

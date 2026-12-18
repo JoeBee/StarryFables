@@ -81,6 +81,7 @@
     modeDot: document.getElementById('mode-dot'),
     hudDirection: document.getElementById('hud-direction'),
     sensorToggleBtn: document.getElementById('sensor-toggle-btn'),
+    sensorToggleLabel: document.getElementById('sensor-toggle-label'),
     nightVisionBtn: document.getElementById('night-vision-btn'),
     hudShareBtn: document.getElementById('hud-share-btn'),
     openSettingsBtn: document.getElementById('open-settings-btn'),
@@ -710,11 +711,15 @@
 
   function setSensorModeUI(active) {
     el.sensorToggleBtn.classList.toggle('active', active);
+    el.sensorToggleBtn.setAttribute('aria-pressed', String(active));
+    if (el.sensorToggleLabel) {
+      el.sensorToggleLabel.textContent = active ? 'Track: ON' : 'Track: OFF';
+    }
     el.modeDot.classList.toggle('live', active);
     el.setSensors.checked = active;
     el.sensorStatusDesc.textContent = active
       ? 'Active — moving your phone moves the sky'
-      : 'Off — drag sky manually (tap to enable on phone)';
+      : 'Off — drag sky manually (tap Track: OFF above to re-enable)';
   }
 
   /* ------------------------------------------------------------------------

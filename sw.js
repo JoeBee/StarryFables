@@ -4,7 +4,7 @@
  * so stargazing works reliably even far away from Wi-Fi or cell service.
  */
 
-const CACHE_NAME = 'starry-fables-v24';
+const CACHE_NAME = 'starry-fables-v25';
 
 const APP_ASSETS = [
   './',
