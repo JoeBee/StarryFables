@@ -396,6 +396,434 @@ const Astronomy = (() => {
     return pts;
   }
 
+  /* ------------------------------------------------------------------------
+     Real-Time Solar System Ephemeris (Moon & 7 Major Planets)
+     NASA/JPL Standish Keplerian Elements (1800–2050 AD) for planets,
+     Jean Meeus Ch. 47 lunar theory + topocentric parallax for the Moon.
+     100% offline vanilla JS.
+     ------------------------------------------------------------------------ */
+  const PLANET_ELEMENTS = {
+    mercury: {
+      name: 'Mercury',
+      a: [0.38709927, 0.00000037],
+      e: [0.20563593, 0.00001906],
+      I: [7.00497902, -0.00594749],
+      L: [252.2503235, 149472.67411175],
+      wBar: [77.45779628, 0.16047689],
+      O: [48.33076593, -0.12534081],
+      H: -0.42,
+      magSlope: [0.038, -0.000273, 0.000002],
+    },
+    venus: {
+      name: 'Venus',
+      a: [0.72333566, 0.0000039],
+      e: [0.00677672, -0.00004107],
+      I: [3.39467605, -0.0007889],
+      L: [181.9790995, 58517.81538729],
+      wBar: [131.60246718, 0.00268329],
+      O: [76.67984255, -0.27769418],
+      H: -4.4,
+      magSlope: [0.0009, 0.000239, -0.00000065],
+    },
+    earth: {
+      name: 'Earth',
+      a: [1.00000261, 0.00000562],
+      e: [0.01671123, -0.00004392],
+      I: [-0.00001531, -0.01294668],
+      L: [100.46457166, 35999.37244981],
+      wBar: [102.93768193, 0.32327364],
+      O: [0.0, 0.0],
+    },
+    mars: {
+      name: 'Mars',
+      a: [1.52371034, 0.00001847],
+      e: [0.0933941, 0.00007882],
+      I: [1.84969142, -0.00813131],
+      L: [-4.55343205, 19140.30268499],
+      wBar: [-23.94362959, 0.44441088],
+      O: [49.55953891, -0.29257343],
+      H: -1.52,
+      magSlope: [0.016, 0, 0],
+    },
+    jupiter: {
+      name: 'Jupiter',
+      a: [5.202887, -0.00011607],
+      e: [0.04838624, -0.00013253],
+      I: [1.30439695, -0.00183714],
+      L: [34.39644051, 3034.74612775],
+      wBar: [14.72847983, 0.21252668],
+      O: [100.47390909, 0.20469106],
+      H: -9.4,
+      magSlope: [0.005, 0, 0],
+    },
+    saturn: {
+      name: 'Saturn',
+      a: [9.53667594, -0.0012506],
+      e: [0.05386179, -0.00050991],
+      I: [2.48599187, 0.00193609],
+      L: [49.95424423, 1222.49362201],
+      wBar: [92.59887831, -0.41897216],
+      O: [113.66242448, -0.28867794],
+      H: -8.88,
+      magSlope: [0.044, 0, 0],
+    },
+    uranus: {
+      name: 'Uranus',
+      a: [19.18916464, -0.00196176],
+      e: [0.04725744, -0.00004397],
+      I: [0.77263783, -0.00242939],
+      L: [313.23810451, 428.48202785],
+      wBar: [170.9542763, 0.40805281],
+      O: [74.01692503, 0.04240589],
+      H: -7.19,
+      magSlope: [0.002, 0, 0],
+    },
+    neptune: {
+      name: 'Neptune',
+      a: [30.06992276, 0.00026291],
+      e: [0.00859048, 0.00005105],
+      I: [1.77004347, 0.00035372],
+      L: [-55.12002969, 218.45945325],
+      wBar: [44.96476227, -0.32241464],
+      O: [131.78422574, -0.00508664],
+      H: -6.87,
+      magSlope: [0, 0, 0],
+    },
+  };
+
+  function meanObliquityRad(T) {
+    return (23.4392911 - 0.013004167 * T) * DEG;
+  }
+
+  function heliocentricEclipticXYZ(el, T) {
+    const a = el.a[0] + el.a[1] * T;
+    const e = el.e[0] + el.e[1] * T;
+    const I = (el.I[0] + el.I[1] * T) * DEG;
+    const L = el.L[0] + el.L[1] * T;
+    const wBar = el.wBar[0] + el.wBar[1] * T;
+    const O = (el.O[0] + el.O[1] * T) * DEG;
+
+    const w = (wBar - (el.O[0] + el.O[1] * T)) * DEG;
+    let M = normalizeDeg(L - wBar);
+    if (M > 180) M -= 360;
+    const Mrad = M * DEG;
+
+    // Solve Kepler's equation E - e*sin(E) = M via Newton-Raphson
+    let E = Mrad + e * Math.sin(Mrad);
+    for (let iter = 0; iter < 7; iter++) {
+      const dE = (E - e * Math.sin(E) - Mrad) / (1 - e * Math.cos(E));
+      E -= dE;
+      if (Math.abs(dE) < 1e-10) break;
+    }
+
+    const xp = a * (Math.cos(E) - e);
+    const yp = a * Math.sqrt(Math.max(0, 1 - e * e)) * Math.sin(E);
+
+    const cosO = Math.cos(O);
+    const sinO = Math.sin(O);
+    const cosW = Math.cos(w);
+    const sinW = Math.sin(w);
+    const cosI = Math.cos(I);
+    const sinI = Math.sin(I);
+
+    const x =
+      (cosW * cosO - sinW * sinO * cosI) * xp +
+      (-sinW * cosO - cosW * sinO * cosI) * yp;
+    const y =
+      (cosW * sinO + sinW * cosO * cosI) * xp +
+      (-sinW * sinO + cosW * cosO * cosI) * yp;
+    const z = sinW * sinI * xp + cosW * sinI * yp;
+
+    return { x, y, z, r: Math.hypot(x, y, z) };
+  }
+
+  function eclipticXYZToRaDec(xe, ye, ze, epsRad) {
+    const cosE = Math.cos(epsRad);
+    const sinE = Math.sin(epsRad);
+    const xEq = xe;
+    const yEq = ye * cosE - ze * sinE;
+    const zEq = ye * sinE + ze * cosE;
+    const dist = Math.hypot(xEq, yEq, zEq) || 1;
+    const ra = normalizeDeg(Math.atan2(yEq, xEq) * RAD) / 15;
+    const dec = Math.asin(clamp(zEq / dist, -1, 1)) * RAD;
+    return { ra, dec, dist, xEq, yEq, zEq };
+  }
+
+  function moonPhaseName(phaseFraction) {
+    if (phaseFraction < 0.03 || phaseFraction >= 0.97) return 'New Moon';
+    if (phaseFraction < 0.22) return 'Waxing Crescent';
+    if (phaseFraction < 0.28) return 'First Quarter';
+    if (phaseFraction < 0.47) return 'Waxing Gibbous';
+    if (phaseFraction < 0.53) return 'Full Moon';
+    if (phaseFraction < 0.72) return 'Waning Gibbous';
+    if (phaseFraction < 0.78) return 'Last Quarter';
+    return 'Waning Crescent';
+  }
+
+  /**
+   * Compute geocentric/topocentric Moon position, phase, illumination, and orientation.
+   */
+  function computeMoon(jd, T, lstDeg, latDeg, sunRaHours, sunDecDeg) {
+    const eps = meanObliquityRad(T);
+    const T2 = T * T;
+
+    const Lp = normalizeDeg(218.3164477 + 481267.88123421 * T - 0.0015786 * T2);
+    const D = normalizeDeg(297.8501921 + 445267.1114034 * T - 0.0018819 * T2) * DEG;
+    const M = normalizeDeg(357.5291092 + 35999.0502909 * T - 0.0001536 * T2) * DEG;
+    const Mp = normalizeDeg(134.9633964 + 477198.8675055 * T + 0.0087414 * T2) * DEG;
+    const F = normalizeDeg(93.272095 + 483202.0175233 * T - 0.0036539 * T2) * DEG;
+
+    const dLon =
+      6.288774 * Math.sin(Mp) +
+      1.274027 * Math.sin(2 * D - Mp) +
+      0.658314 * Math.sin(2 * D) +
+      0.213618 * Math.sin(2 * Mp) -
+      0.185116 * Math.sin(M) -
+      0.114332 * Math.sin(2 * F) +
+      0.058793 * Math.sin(2 * D - 2 * Mp) +
+      0.057066 * Math.sin(2 * D - M - Mp) +
+      0.053322 * Math.sin(2 * D + Mp) +
+      0.045758 * Math.sin(2 * D - M) -
+      0.040923 * Math.sin(M - Mp) -
+      0.03472 * Math.sin(D) -
+      0.030383 * Math.sin(M + Mp) +
+      0.015327 * Math.sin(2 * D - 2 * F) -
+      0.012528 * Math.sin(Mp + 2 * F) +
+      0.01098 * Math.sin(Mp - 2 * F);
+
+    const latMoon =
+      5.128122 * Math.sin(F) +
+      0.280602 * Math.sin(Mp + F) +
+      0.277693 * Math.sin(Mp - F) +
+      0.173237 * Math.sin(2 * D - F) +
+      0.055413 * Math.sin(2 * D - Mp + F) +
+      0.046271 * Math.sin(2 * D - Mp - F) +
+      0.032573 * Math.sin(2 * D + F) +
+      0.017198 * Math.sin(2 * Mp + F);
+
+    const distKm =
+      385000.56 -
+      20905.355 * Math.cos(Mp) -
+      3699.111 * Math.cos(2 * D - Mp) -
+      2955.968 * Math.cos(2 * D) -
+      569.925 * Math.cos(2 * Mp);
+
+    const lonRad = normalizeDeg(Lp + dLon) * DEG;
+    const latRad = latMoon * DEG;
+    const distER = distKm / 6378.137;
+
+    const xe = distER * Math.cos(latRad) * Math.cos(lonRad);
+    const ye = distER * Math.cos(latRad) * Math.sin(lonRad);
+    const ze = distER * Math.sin(latRad);
+
+    const geo = eclipticXYZToRaDec(xe, ye, ze, eps);
+
+    // Topocentric parallax correction (~up to 1° shift for observer on Earth's surface)
+    const obsLat = latDeg * DEG;
+    const obsLst = lstDeg * DEG;
+    const tx = geo.xEq - Math.cos(obsLat) * Math.cos(obsLst);
+    const ty = geo.yEq - Math.cos(obsLat) * Math.sin(obsLst);
+    const tz = geo.zEq - Math.sin(obsLat);
+    const tDist = Math.hypot(tx, ty, tz) || 1;
+    const ra = normalizeDeg(Math.atan2(ty, tx) * RAD) / 15;
+    const dec = Math.asin(clamp(tz / tDist, -1, 1)) * RAD;
+
+    const aa = raDecToAltAz(ra, dec, lstDeg, latDeg);
+
+    // Exact illumination & phase fraction relative to Sun
+    const elongationDeg = angularSeparationRaDec(ra, dec, sunRaHours, sunDecDeg);
+    const illumination = 0.5 * (1 - Math.cos(elongationDeg * DEG));
+    // Waxing when Moon ecliptic longitude is ahead of Sun by 0..180°
+    const synodicAngle = normalizeDeg(D * RAD + dLon);
+    const phaseFraction = synodicAngle / 360;
+    const waxing = phaseFraction < 0.5;
+    const phaseName = moonPhaseName(phaseFraction);
+
+    // Apparent visual magnitude of the Moon (~ -12.7 at full, ~ -9.5 at quarter)
+    const phaseAngleDeg = 180 - elongationDeg;
+    const mag = -12.73 + 0.026 * phaseAngleDeg + 4e-9 * Math.pow(phaseAngleDeg, 4);
+
+    return {
+      id: 'moon',
+      name: 'Moon',
+      type: 'moon',
+      ra,
+      dec,
+      alt: aa.alt,
+      az: aa.az,
+      distKm: Math.round(distKm),
+      distAU: distKm / 149597870.7,
+      mag,
+      elongationDeg,
+      illumination,
+      illuminationPct: Math.round(illumination * 100),
+      phaseFraction,
+      waxing,
+      phaseName,
+    };
+  }
+
+  /**
+   * Compute live positions of the Moon and all 7 other major planets (Mercury..Neptune)
+   * plus the Sun's reference position (used to orient the Moon's illuminated crescent).
+   */
+  function computeSolarSystem(date, lstDeg, latDeg) {
+    const jd = dateToJulianDate(date);
+    const T = (jd - 2451545.0) / 36525.0;
+    const eps = meanObliquityRad(T);
+
+    const earth = heliocentricEclipticXYZ(PLANET_ELEMENTS.earth, T);
+    // Geocentric Sun is -Earth
+    const sunEq = eclipticXYZToRaDec(-earth.x, -earth.y, -earth.z, eps);
+    const sunAA = raDecToAltAz(sunEq.ra, sunEq.dec, lstDeg, latDeg);
+    const sun = {
+      id: 'sun',
+      name: 'Sun',
+      type: 'sun',
+      ra: sunEq.ra,
+      dec: sunEq.dec,
+      alt: sunAA.alt,
+      az: sunAA.az,
+      distAU: earth.r,
+      mag: -26.74,
+    };
+
+    const moon = computeMoon(jd, T, lstDeg, latDeg, sun.ra, sun.dec);
+    const bodies = [sun, moon];
+
+    const planetKeys = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+    for (const key of planetKeys) {
+      const el = PLANET_ELEMENTS[key];
+      const helio = heliocentricEclipticXYZ(el, T);
+      const gx = helio.x - earth.x;
+      const gy = helio.y - earth.y;
+      const gz = helio.z - earth.z;
+      const eq = eclipticXYZToRaDec(gx, gy, gz, eps);
+      const aa = raDecToAltAz(eq.ra, eq.dec, lstDeg, latDeg);
+
+      const distAU = eq.dist;
+      const r = helio.r;
+      const R = earth.r;
+      const cosPhase = clamp((r * r + distAU * distAU - R * R) / (2 * r * distAU), -1, 1);
+      const phaseAngleDeg = Math.acos(cosPhase) * RAD;
+      const elongationDeg = angularSeparationRaDec(eq.ra, eq.dec, sun.ra, sun.dec);
+
+      const [c1, c2, c3] = el.magSlope;
+      const mag =
+        el.H +
+        5 * Math.log10(Math.max(0.01, r * distAU)) +
+        c1 * phaseAngleDeg +
+        c2 * phaseAngleDeg * phaseAngleDeg +
+        c3 * phaseAngleDeg * phaseAngleDeg * phaseAngleDeg;
+
+      bodies.push({
+        id: key,
+        name: el.name,
+        type: 'planet',
+        ra: eq.ra,
+        dec: eq.dec,
+        alt: aa.alt,
+        az: aa.az,
+        distAU,
+        helioDistAU: r,
+        mag,
+        elongationDeg,
+        phaseAngleDeg,
+      });
+    }
+
+    return { sun, moon, bodies };
+  }
+
+  /**
+   * Compute fast altitude of a single solar system body at a given Date, lat, lon.
+   */
+  function getBodyAltitudeAt(bodyId, date, latDeg, lonDeg) {
+    const jd = dateToJulianDate(date);
+    const T = (jd - 2451545.0) / 36525.0;
+    const eps = meanObliquityRad(T);
+    const lst = normalizeDeg(gmstDegrees(jd) + lonDeg);
+
+    if (bodyId === 'moon') {
+      const earth = heliocentricEclipticXYZ(PLANET_ELEMENTS.earth, T);
+      const sunEq = eclipticXYZToRaDec(-earth.x, -earth.y, -earth.z, eps);
+      return computeMoon(jd, T, lst, latDeg, sunEq.ra, sunEq.dec).alt;
+    }
+
+    const earth = heliocentricEclipticXYZ(PLANET_ELEMENTS.earth, T);
+    if (bodyId === 'sun') {
+      const sunEq = eclipticXYZToRaDec(-earth.x, -earth.y, -earth.z, eps);
+      return raDecToAltAz(sunEq.ra, sunEq.dec, lst, latDeg).alt;
+    }
+
+    const el = PLANET_ELEMENTS[bodyId];
+    if (!el) return -90;
+    const helio = heliocentricEclipticXYZ(el, T);
+    const eq = eclipticXYZToRaDec(helio.x - earth.x, helio.y - earth.y, helio.z - earth.z, eps);
+    return raDecToAltAz(eq.ra, eq.dec, lst, latDeg).alt;
+  }
+
+  /**
+   * Compute local rise and set times for a solar system body on the observer's local calendar day.
+   * Scans the 24-hour day in 30-minute increments and refines crossings via binary search (~7s accuracy).
+   * Returns { rise: Date|null, set: Date|null, alwaysUp: boolean, alwaysDown: boolean }.
+   */
+  function computeRiseSet(bodyId, date, latDeg, lonDeg) {
+    // Horizon altitude threshold accounting for atmospheric refraction (& solar/lunar semi-diameter)
+    const h0 = bodyId === 'sun' || bodyId === 'moon' ? -0.833 : -0.5667;
+
+    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
+    const startMs = startOfDay.getTime();
+    const stepMs = 30 * 60 * 1000; // 30 minutes
+    const steps = 48;
+
+    let prevMs = startMs;
+    let prevAlt = getBodyAltitudeAt(bodyId, new Date(prevMs), latDeg, lonDeg);
+    let minAlt = prevAlt;
+    let maxAlt = prevAlt;
+    let rise = null;
+    let set = null;
+
+    function refineCrossing(t1, a1, t2, rising) {
+      let lo = t1;
+      let hi = t2;
+      for (let i = 0; i < 8; i++) {
+        const mid = (lo + hi) * 0.5;
+        const aMid = getBodyAltitudeAt(bodyId, new Date(mid), latDeg, lonDeg);
+        if ((rising && aMid < h0) || (!rising && aMid >= h0)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      return new Date((lo + hi) * 0.5);
+    }
+
+    for (let i = 1; i <= steps; i++) {
+      const curMs = startMs + i * stepMs;
+      const curAlt = getBodyAltitudeAt(bodyId, new Date(curMs), latDeg, lonDeg);
+      if (curAlt < minAlt) minAlt = curAlt;
+      if (curAlt > maxAlt) maxAlt = curAlt;
+
+      if (!rise && prevAlt < h0 && curAlt >= h0) {
+        rise = refineCrossing(prevMs, prevAlt, curMs, true);
+      }
+      if (!set && prevAlt >= h0 && curAlt < h0) {
+        set = refineCrossing(prevMs, prevAlt, curMs, false);
+      }
+
+      prevMs = curMs;
+      prevAlt = curAlt;
+    }
+
+    return {
+      rise,
+      set,
+      alwaysUp: !rise && !set && minAlt >= h0,
+      alwaysDown: !rise && !set && maxAlt < h0,
+    };
+  }
+
   return {
     DEG,
     RAD,
@@ -421,5 +849,7 @@ const Astronomy = (() => {
     describePosition,
     findTargetConstellation,
     generateMilkyWayPoints,
+    computeSolarSystem,
+    computeRiseSet,
   };
 })();

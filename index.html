@@ -70,6 +70,21 @@
     </div>
   </header>
 
+  <!-- Quick Info Box: Sun, Moon & Visible Planets -->
+  <aside id="solar-info-box" class="solar-info-box" aria-label="Sun, Moon, and visible planets quick info">
+    <button id="solar-info-toggle" class="solar-info-header" type="button" aria-expanded="true" aria-controls="solar-info-list">
+      <span class="solar-info-title">
+        <span aria-hidden="true">☀️</span>
+        <span>Sun, Moon &amp; Planets</span>
+      </span>
+      <span class="solar-info-header-right">
+        <span id="solar-info-summary" class="solar-info-summary">—</span>
+        <span id="solar-info-chevron" class="solar-info-chevron" aria-hidden="true">▾</span>
+      </span>
+    </button>
+    <div id="solar-info-list" class="solar-info-list"></div>
+  </aside>
+
   <!-- Active Guided Locator Pill -->
   <div id="guide-banner" class="guide-banner hidden">
     <span id="guide-banner-text">Following arrow to Orion</span>
@@ -98,19 +113,19 @@
         <span>Atlas</span>
       </button>
 
-      <button id="reveal-btn" class="reveal-btn" type="button">
+      <button id="reveal-btn" class="reveal-btn dock-main-btn" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"></path>
         </svg>
         <span id="reveal-btn-label">Reveal Guide</span>
       </button>
 
-      <button id="ar-toggle-btn" class="dock-side-btn" type="button" aria-label="Toggle AR Camera Sky View">
+      <button id="ar-toggle-btn" class="ar-cam-btn dock-main-btn" type="button" aria-label="Toggle Live AR Sky Camera Overlay" title="Overlay star map onto your live sky camera">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
           <circle cx="12" cy="13" r="4"></circle>
         </svg>
-        <span>Camera</span>
+        <span id="ar-toggle-label">Live Sky Cam</span>
       </button>
     </div>
   </section>
@@ -240,10 +255,11 @@
           </div>
         </div>
 
-        <input id="atlas-search" class="atlas-search" type="search" placeholder="Search constellations, stars, or myths (e.g. Bear, Sirius, Dragon)..." autocomplete="off" />
+        <input id="atlas-search" class="atlas-search" type="search" placeholder="Search constellations, planets, Moon, or myths (e.g. Bear, Saturn, Moon)..." autocomplete="off" />
 
         <div class="filter-row" id="atlas-filters">
           <button class="filter-pill active" data-filter="visible" type="button">Visible Now</button>
+          <button class="filter-pill" data-filter="planets" type="button">Sun, Moon &amp; Planets</button>
           <button class="filter-pill" data-filter="all" type="button">All 88</button>
           <button class="filter-pill" data-filter="north" type="button">Northern</button>
           <button class="filter-pill" data-filter="south" type="button">Southern</button>
@@ -292,10 +308,21 @@
           <div class="setting-row">
             <div class="setting-label">
               <strong>Show All Constellation Lines</strong>
-              <span>Keep faint lines visible across the whole sky</span>
+              <span>Keep faint lines &amp; names visible across the whole sky</span>
             </div>
             <label class="toggle-switch">
               <input id="set-all-lines" type="checkbox" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Sun, Moon &amp; Planets</strong>
+              <span>Real-time Sun, Moon phase &amp; planetary positions</span>
+            </div>
+            <label class="toggle-switch">
+              <input id="set-solar-system" type="checkbox" checked />
               <span class="toggle-slider"></span>
             </label>
           </div>
@@ -388,8 +415,8 @@
           <div class="setting-section-title">App Updates &amp; Cache</div>
           <div class="setting-row">
             <div class="setting-label">
-              <strong>Starry Fables v7</strong>
-              <span>88 constellations, 15° grid &amp; updated app icon</span>
+              <strong>Starry Fables v10</strong>
+              <span>88 constellations, Sun/Moon/planets quick info box &amp; rise/set</span>
             </div>
             <button id="force-refresh-btn" class="secondary-btn" type="button">🔄 Force Refresh</button>
           </div>
@@ -403,6 +430,7 @@
   <script src="./js/constellations.js"></script>
   <script src="./js/constellations-part2.js"></script>
   <script src="./js/constellations-part3.js"></script>
+  <script src="./js/solar-system.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/sky-renderer.js"></script>
   <script src="./js/app.js"></script>

@@ -25,8 +25,9 @@ const SkyRenderer = (() => {
   let height = 0;
   let dpr = 1;
 
-  // Cached screen positions of constellation centers for click/tap picking
+  // Cached screen positions for click/tap picking
   let lastProjectedCenters = [];
+  let lastProjectedBodies = [];
 
   function init(canvasEl) {
     canvas = canvasEl;
@@ -507,13 +508,16 @@ const SkyRenderer = (() => {
     c,
     projectedStars,
     centerProj,
-    mode, // 'subtle' (all-lines mode) | 'revealed'
+    mode, // 'subtle' (all-lines / guide-map mode) | 'revealed'
     revealProgress,
     nowSec,
-    nightVision
+    nightVision,
+    placedLabels = null,
+    guideSheetOpen = false
   ) {
     const isRevealed = mode === 'revealed';
     const ease = 1 - Math.pow(1 - Astronomy.clamp(revealProgress, 0, 1), 3);
+    const bottomSafeMargin = guideSheetOpen ? Math.min(height * 0.48, 310) : 135;
 
     // 1. Soft mythic starlight nebula glow behind revealed constellation
     if (isRevealed && centerProj && centerProj.dz > 0) {
@@ -598,7 +602,7 @@ const SkyRenderer = (() => {
         ctx.lineTo(ex, ey);
         ctx.stroke();
       } else {
-        // Subtle "show all lines" atlas lines
+        // Subtle atlas / revealed-guide neighborhood lines
         ctx.strokeStyle = nightVision
           ? 'rgba(255, 90, 80, 0.22)'
           : 'rgba(140, 185, 255, 0.24)';
@@ -618,7 +622,7 @@ const SkyRenderer = (() => {
       ctx.globalAlpha = labelAlpha;
 
       // Highlight brightest named stars (up to 6) avoiding overlapping text boxes
-      const placedBoxes = [];
+      const placedBoxes = placedLabels ? [...placedLabels] : [];
       const sortedStarIndices = c.stars
         .map((s, idx) => ({ s, idx }))
         .filter(({ s }) => s.name && !/^(Pi|Nu|Eta|Theta|Zeta|Kappa|Delta|Epsilon|Rho|Gamma|Iota|Tau|Phi|Mu|Lambda|41)\b/i.test(s.name))
@@ -644,6 +648,7 @@ const SkyRenderer = (() => {
         );
         if (overlaps) continue;
         placedBoxes.push(box);
+        if (placedLabels) placedLabels.push(box);
 
         // Star ring indicator
         ctx.strokeStyle = nightVision
@@ -667,7 +672,8 @@ const SkyRenderer = (() => {
         for (const p of projectedStars) {
           if (p && p.dz > 0 && p.y < topY) topY = p.y;
         }
-        const badgeY = Astronomy.clamp(topY - 26, 78, height - 240);
+        const maxBadgeY = Math.max(88, height - bottomSafeMargin);
+        const badgeY = Astronomy.clamp(topY - 26, 78, maxBadgeY);
         const badgeX = Astronomy.clamp(centerProj.x, 90, width - 90);
         const titleText = `${c.name.toUpperCase()}  •  ${c.meaning}`;
 
@@ -677,6 +683,15 @@ const SkyRenderer = (() => {
         const tw = ctx.measureText(titleText).width;
         const pw = tw + 24;
         const ph = 26;
+
+        if (placedLabels) {
+          placedLabels.push({
+            x1: badgeX - pw / 2 - 4,
+            y1: badgeY - ph / 2 - 4,
+            x2: badgeX + pw / 2 + 4,
+            y2: badgeY + ph / 2 + 4,
+          });
+        }
 
         ctx.fillStyle = nightVision
           ? 'rgba(42, 6, 8, 0.85)'
@@ -695,17 +710,454 @@ const SkyRenderer = (() => {
       }
 
       ctx.restore();
-    } else if (!isRevealed && centerProj && centerProj.dz > 0.15) {
-      // Subtle constellation label in "Show All Lines" mode
+    }
+  }
+
+  /**
+   * Check whether a screen coordinate falls behind the centered bottom Guide Sheet.
+   */
+  function isBehindGuideSheet(x, y, guideSheetOpen) {
+    if (!guideSheetOpen) return y > height - 96;
+    const sheetHalfW = Math.min(285, width * 0.5 - 8);
+    const sheetTopY = height - Math.min(height * 0.48, 310);
+    if (y > height - 24) return true;
+    return y > sheetTopY && x > width * 0.5 - sheetHalfW && x < width * 0.5 + sheetHalfW;
+  }
+
+  /**
+   * Draw clean, small-print collision-free constellation name labels across the visible sky
+   * on BOTH the main star / live camera map and the revealed constellation guide map.
+   */
+  function drawConstellationLabels(items, revealedId, nightVision, placedLabels, guideSheetOpen, arMode) {
+    if (!items.length) return;
+    const minY = 66;
+
+    ctx.save();
+    ctx.font = guideSheetOpen
+      ? '600 10px system-ui, -apple-system, sans-serif'
+      : '500 9.5px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const item of items) {
+      const c = item.constellation;
+      if (revealedId && c.id === revealedId) continue;
+
+      const x = item.x;
+      const y = item.y - 12;
+      if (x < 34 || x > width - 34 || y < minY || isBehindGuideSheet(x, y, guideSheetOpen)) continue;
+
+      const label = c.name;
+      const tw = ctx.measureText(label).width;
+      const box = { x1: x - tw / 2 - 5, y1: y - 8, x2: x + tw / 2 + 5, y2: y + 8 };
+
+      const overlaps = placedLabels.some(
+        (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+      );
+      if (overlaps) continue;
+      placedLabels.push(box);
+
+      const aboveHorizon = item.alt >= -2;
+      const baseAlpha = guideSheetOpen || arMode ? 0.84 : 0.7;
+      const alpha = aboveHorizon ? baseAlpha : 0.34;
+
+      ctx.globalAlpha = alpha;
+      // Soft dark legibility backdrop
+      ctx.fillStyle = 'rgba(4, 8, 22, 0.82)';
+      ctx.fillText(label, x + 1, y + 1);
+      ctx.fillStyle = nightVision ? '#ff9f94' : '#b8d7ff';
+      ctx.fillText(label, x, y);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw real-time Moon (with realistic phase oriented toward the Sun)
+   * and all 7 major planets (with Saturn's rings, steady planetary glow, and crisp labels).
+   */
+  function drawSolarSystem(
+    solarSystem,
+    basis,
+    cx,
+    cy,
+    scale,
+    revealedBody,
+    revealProgress,
+    nowSec,
+    nightVision,
+    placedLabels,
+    guideSheetOpen
+  ) {
+    lastProjectedBodies = [];
+    if (!solarSystem || !solarSystem.bodies) return;
+
+    const sunENU = solarSystem.sun
+      ? Astronomy.altAzToENU(solarSystem.sun.az, solarSystem.sun.alt)
+      : null;
+
+    // Draw planets first, then Sun, then Moon on top
+    const ordered = [...solarSystem.bodies].sort((a, b) => {
+      const rank = (x) => (x.type === 'moon' ? 2 : x.type === 'sun' ? 1 : 0);
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      return b.mag - a.mag;
+    });
+
+    for (const body of ordered) {
+      const enu = Astronomy.altAzToENU(body.az, body.alt);
+      const p = Astronomy.projectENU(enu, basis, cx, cy, scale);
+      if (!p || p.dz <= 0.04) continue;
+      if (p.x < -60 || p.x > width + 60 || p.y < -60 || p.y > height + 60) continue;
+
+      const meta = typeof SolarSystemData !== 'undefined' ? SolarSystemData.getMeta(body.id) : null;
+      const isSelected = revealedBody && revealedBody.id === body.id;
+      const aboveHorizon = body.alt >= 0;
+      const alpha = aboveHorizon ? 1.0 : isSelected ? 0.62 : 0.32;
+
+      lastProjectedBodies.push({
+        body,
+        x: p.x,
+        y: p.y,
+        alt: body.alt,
+      });
+
+      if (body.type === 'moon') {
+        drawMoon(body, enu, sunENU, p, basis, cx, cy, scale, alpha, isSelected, nowSec, nightVision);
+      } else if (body.type === 'sun') {
+        drawSun(p, alpha, isSelected, nowSec, nightVision);
+      } else {
+        drawPlanet(body, meta, p, alpha, isSelected, nowSec, nightVision);
+      }
+
+      // Label placement (avoiding collisions)
+      const labelOffset =
+        body.type === 'moon' || body.type === 'sun'
+          ? isSelected
+            ? 23
+            : 19
+          : isSelected
+            ? 15
+            : 12;
+      const lx = p.x;
+      const ly = p.y + labelOffset;
+      const maxLabelY = guideSheetOpen ? height - Math.min(height * 0.44, 285) : height - 96;
+
+      if (isSelected) {
+        // Prominent floating title pill above selected Moon / Planet
+        const ease = 1 - Math.pow(1 - Astronomy.clamp(revealProgress, 0, 1), 3);
+        const subtitle =
+          body.type === 'moon'
+            ? `${body.phaseName} (${body.illuminationPct}%)`
+            : meta
+              ? meta.meaning
+              : `Mag ${body.mag.toFixed(1)}`;
+        const titleText = `${body.name.toUpperCase()}  •  ${subtitle}`;
+
+        ctx.save();
+        ctx.globalAlpha = Astronomy.clamp(ease, 0.35, 1);
+        ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(titleText).width;
+        const pw = tw + 24;
+        const ph = 26;
+        const bx = Astronomy.clamp(p.x, pw / 2 + 12, width - pw / 2 - 12);
+        const by = Astronomy.clamp(p.y - (body.type === 'moon' ? 32 : 26), 78, Math.max(92, maxLabelY));
+
+        placedLabels.push({
+          x1: bx - pw / 2 - 4,
+          y1: by - ph / 2 - 4,
+          x2: bx + pw / 2 + 4,
+          y2: by + ph / 2 + 4,
+        });
+
+        ctx.fillStyle = nightVision ? 'rgba(42, 6, 8, 0.88)' : 'rgba(10, 19, 44, 0.86)';
+        roundRect(ctx, bx - pw / 2, by - ph / 2, pw, ph, 13);
+        ctx.fill();
+        ctx.strokeStyle = nightVision ? 'rgba(255, 110, 95, 0.82)' : 'rgba(246, 201, 107, 0.84)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = nightVision ? '#ffb4a8' : '#ffe39b';
+        ctx.fillText(titleText, bx, by + 0.5);
+        ctx.restore();
+      } else if (lx > 28 && lx < width - 28 && ly > 66 && !isBehindGuideSheet(lx, ly, guideSheetOpen)) {
+        const labelText =
+          body.type === 'moon' ? `Moon (${body.illuminationPct}%)` : body.name;
+        ctx.save();
+        ctx.font =
+          body.type === 'moon'
+            ? '700 11.5px system-ui, -apple-system, sans-serif'
+            : '600 11px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(labelText).width;
+        const box = { x1: lx - tw / 2 - 5, y1: ly - 9, x2: lx + tw / 2 + 5, y2: ly + 9 };
+        const overlaps = placedLabels.some(
+          (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+        );
+        if (!overlaps) {
+          placedLabels.push(box);
+          ctx.globalAlpha = aboveHorizon ? 0.96 : 0.45;
+          ctx.fillStyle = 'rgba(4, 8, 22, 0.82)';
+          ctx.fillText(labelText, lx + 1, ly + 1);
+          ctx.fillStyle = nightVision
+            ? '#ff9d90'
+            : body.type === 'sun'
+              ? '#ffe27a'
+              : body.type === 'moon'
+                ? '#fff6dc'
+                : '#7be8ff';
+          ctx.fillText(labelText, lx, ly);
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawSun(p, alpha, isSelected, nowSec, nightVision) {
+    const r = isSelected ? 14 : 11.5;
+    const pulse = 1 + 0.04 * Math.sin(nowSec * 2.5);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Warm radiant solar corona
+    const haloR = r * 4.2 * pulse;
+    const halo = ctx.createRadialGradient(p.x, p.y, r * 0.3, p.x, p.y, haloR);
+    if (nightVision) {
+      halo.addColorStop(0, 'rgba(255, 110, 85, 0.85)');
+      halo.addColorStop(0.35, 'rgba(220, 55, 40, 0.32)');
+      halo.addColorStop(1, 'rgba(220, 55, 40, 0)');
+    } else {
+      halo.addColorStop(0, 'rgba(255, 244, 185, 0.95)');
+      halo.addColorStop(0.32, 'rgba(255, 198, 74, 0.42)');
+      halo.addColorStop(0.65, 'rgba(255, 152, 46, 0.14)');
+      halo.addColorStop(1, 'rgba(255, 152, 46, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle 8-ray solar shimmer
+    ctx.strokeStyle = nightVision ? 'rgba(255, 130, 110, 0.5)' : 'rgba(255, 224, 128, 0.6)';
+    ctx.lineWidth = 1.25;
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4 + nowSec * 0.06;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(ang) * (r + 2), p.y + Math.sin(ang) * (r + 2));
+      ctx.lineTo(p.x + Math.cos(ang) * (r + 7.5), p.y + Math.sin(ang) * (r + 7.5));
+      ctx.stroke();
+    }
+
+    // Luminous solar disc
+    const discGrad = ctx.createRadialGradient(p.x - r * 0.2, p.y - r * 0.2, r * 0.1, p.x, p.y, r);
+    if (nightVision) {
+      discGrad.addColorStop(0, '#ffbeb2');
+      discGrad.addColorStop(1, '#d9483b');
+    } else {
+      discGrad.addColorStop(0, '#fffbe6');
+      discGrad.addColorStop(0.7, '#ffe078');
+      discGrad.addColorStop(1, '#f5a836');
+    }
+    ctx.fillStyle = discGrad;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isSelected) {
+      const selPulse = 1 + 0.08 * Math.sin(nowSec * 3.8);
+      ctx.strokeStyle = nightVision ? 'rgba(255, 120, 105, 0.92)' : 'rgba(246, 201, 107, 0.94)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, (r + 6) * selPulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawMoon(moon, moonENU, sunENU, p, basis, cx, cy, scale, alpha, isSelected, nowSec, nightVision) {
+    const r = isSelected ? 14 : 11;
+
+    // Find screen direction from Moon toward the Sun so the illuminated crescent points realistically
+    let sunScreenAngle = moon.waxing ? Math.PI : 0;
+    if (sunENU) {
+      const dot = sunENU.e * moonENU.e + sunENU.n * moonENU.n + sunENU.u * moonENU.u;
+      let te = sunENU.e - dot * moonENU.e;
+      let tn = sunENU.n - dot * moonENU.n;
+      let tu = sunENU.u - dot * moonENU.u;
+      const tLen = Math.hypot(te, tn, tu);
+      if (tLen > 1e-4) {
+        te /= tLen;
+        tn /= tLen;
+        tu /= tLen;
+        const stepENU = {
+          e: moonENU.e + te * 0.025,
+          n: moonENU.n + tn * 0.025,
+          u: moonENU.u + tu * 0.025,
+        };
+        const sp = Astronomy.projectENU(stepENU, basis, cx, cy, scale);
+        if (sp) {
+          sunScreenAngle = Math.atan2(sp.y - p.y, sp.x - p.x);
+        }
+      }
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Outer moonlight glow halo
+    const haloR = r * (2.6 + moon.illumination * 1.4);
+    const halo = ctx.createRadialGradient(p.x, p.y, r * 0.4, p.x, p.y, haloR);
+    if (nightVision) {
+      halo.addColorStop(0, `rgba(255, 110, 95, ${0.28 + moon.illumination * 0.25})`);
+      halo.addColorStop(0.5, 'rgba(200, 45, 38, 0.12)');
+      halo.addColorStop(1, 'rgba(200, 45, 38, 0)');
+    } else {
+      halo.addColorStop(0, `rgba(255, 248, 222, ${0.28 + moon.illumination * 0.28})`);
+      halo.addColorStop(0.45, 'rgba(185, 212, 255, 0.12)');
+      halo.addColorStop(1, 'rgba(120, 165, 240, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw phase disc clipped to circle
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(sunScreenAngle);
+
+    const darkColor = nightVision ? '#2b0709' : '#182442';
+    const litColor = nightVision ? '#ff998c' : '#f7f1dd';
+
+    // Dark side (subtle earthshine)
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = darkColor;
+    ctx.fill();
+    ctx.clip();
+
+    // Lit hemisphere facing +X (toward Sun)
+    if (moon.illumination > 0.01) {
+      ctx.fillStyle = litColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Terminator ellipse: cos(phaseAngle) = 2 * illumination - 1
+      const k = 2 * moon.illumination - 1; // -1 (new) .. 0 (quarter) .. +1 (full)
+      const rx = Math.abs(k) * r;
+      if (rx > 0.25) {
+        ctx.fillStyle = k >= 0 ? litColor : darkColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, r, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle lunar maria shading on the lit face
+      ctx.fillStyle = nightVision ? 'rgba(130, 30, 28, 0.24)' : 'rgba(145, 140, 128, 0.24)';
+      ctx.beginPath();
+      ctx.arc(r * 0.22, -r * 0.2, r * 0.34, 0, Math.PI * 2);
+      ctx.arc(-r * 0.25, r * 0.16, r * 0.28, 0, Math.PI * 2);
+      ctx.arc(r * 0.08, r * 0.36, r * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Subtle rim outline so New/Crescent Moon remains visible against dark sky
+    ctx.strokeStyle = nightVision ? 'rgba(255, 130, 115, 0.65)' : 'rgba(255, 245, 215, 0.62)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (isSelected) {
+      const pulse = 1 + 0.08 * Math.sin(nowSec * 3.8);
+      ctx.strokeStyle = nightVision ? 'rgba(255, 120, 105, 0.9)' : 'rgba(246, 201, 107, 0.92)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, (r + 5) * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPlanet(body, meta, p, alpha, isSelected, nowSec, nightVision) {
+    const baseR =
+      body.id === 'venus'
+        ? 5.0
+        : body.id === 'jupiter'
+          ? 4.6
+          : body.id === 'mars'
+            ? 4.1
+            : body.id === 'saturn'
+              ? 3.9
+              : body.id === 'mercury'
+                ? 3.3
+                : 2.9;
+    const r = isSelected ? baseR * 1.25 : baseR;
+    const fillColor = nightVision ? '#ff7c6e' : meta ? meta.color : '#ffe8b6';
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Steady planetary halo (no twinkle spikes, distinguishing planets from stars)
+    const haloR = r * (isSelected ? 4.5 : 3.4);
+    const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, haloR);
+    if (nightVision) {
+      halo.addColorStop(0, 'rgba(255, 110, 95, 0.72)');
+      halo.addColorStop(0.45, 'rgba(220, 55, 45, 0.22)');
+      halo.addColorStop(1, 'rgba(220, 55, 45, 0)');
+    } else {
+      halo.addColorStop(0, fillColor);
+      halo.addColorStop(0.42, meta ? meta.glowColor : 'rgba(246, 201, 107, 0.3)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Saturn's iconic tilted rings!
+    if (meta && meta.ring) {
       ctx.save();
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = nightVision
-        ? 'rgba(255, 110, 100, 0.5)'
-        : 'rgba(180, 210, 255, 0.55)';
-      ctx.fillText(c.name, centerProj.x, centerProj.y - 12);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(-0.36);
+      ctx.strokeStyle = nightVision ? 'rgba(255, 145, 130, 0.85)' : 'rgba(246, 224, 165, 0.88)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 2.25, r * 0.72, 0, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
+
+    // Solid planetary disc
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp subtle planetary marker ring (distinguishes planets cleanly from background stars)
+    const ringR = isSelected ? (r + 6) * (1 + 0.08 * Math.sin(nowSec * 3.8)) : r + 3.8;
+    ctx.strokeStyle = isSelected
+      ? nightVision
+        ? 'rgba(255, 120, 105, 0.92)'
+        : 'rgba(246, 201, 107, 0.94)'
+      : nightVision
+        ? 'rgba(255, 115, 105, 0.48)'
+        : 'rgba(115, 225, 255, 0.56)';
+    ctx.lineWidth = isSelected ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   /**
@@ -750,11 +1202,13 @@ const SkyRenderer = (() => {
   }
 
   /**
-   * Draw a golden directional guide arrow pointing toward a chosen constellation from the Atlas.
+   * Draw a golden directional guide arrow pointing toward a chosen constellation or solar system body.
    */
   function drawGuideArrow(target, lstDeg, latDeg, basis, cx, cy, scale, nowSec, nightVision) {
     if (!target) return;
-    const { alt, az } = Astronomy.raDecToAltAz(target.center.ra, target.center.dec, lstDeg, latDeg);
+    const ra = target.center ? target.center.ra : target.ra;
+    const dec = target.center ? target.center.dec : target.dec;
+    const { alt, az } = Astronomy.raDecToAltAz(ra, dec, lstDeg, latDeg);
     const targetENU = Astronomy.altAzToENU(az, alt);
     const dot =
       targetENU.e * basis.F.e + targetENU.n * basis.F.n + targetENU.u * basis.F.u;
@@ -824,8 +1278,11 @@ const SkyRenderer = (() => {
       latDeg,
       targetMatch,
       revealedConstellation,
+      revealedBody,
       revealProgress,
       guidedConstellation,
+      solarSystem,
+      showSolarSystem = true,
       showAllLines,
       showGrid,
       arMode,
@@ -837,6 +1294,8 @@ const SkyRenderer = (() => {
     const cy = height * 0.5;
     const scale = Astronomy.computeProjectionScale(width, height, fovDeg);
     const basis = Astronomy.buildCameraBasis(viewAz, viewAlt, viewRoll);
+    const guideSheetOpen = !!(revealedConstellation || revealedBody);
+    const showGuideNamesAndLines = showAllLines || guideSheetOpen;
 
     // 1. Deep twilight sky backdrop
     drawSkyBackground(basis, cx, cy, scale, { arMode, nightVision });
@@ -872,7 +1331,7 @@ const SkyRenderer = (() => {
       drawStar(p.x, p.y, s.mag, s.color, alpha, nowSec, i * 1.3, nightVision, false);
     }
 
-    // 6. Project all 24 constellations & render lines / stars
+    // 6. Project all 88 constellations & render lines / stars
     lastProjectedCenters = [];
     let revealedBundle = null;
 
@@ -905,7 +1364,7 @@ const SkyRenderer = (() => {
 
       const isRevealed = revealedConstellation && revealedConstellation.id === c.id;
 
-      if (showAllLines && !isRevealed) {
+      if (showGuideNamesAndLines && !isRevealed) {
         drawConstellationOverlay(c, projectedStars, centerProj, 'subtle', 1, nowSec, nightVision);
       }
 
@@ -936,6 +1395,9 @@ const SkyRenderer = (() => {
     // 7. Horizon silhouette & cardinal compass markers
     drawHorizon(basis, cx, cy, scale, { arMode, nightVision });
 
+    // Shared label collision tracker (highest-priority labels placed first)
+    const placedLabels = [];
+
     // 8. Draw the Revealed Constellation Guide on top so it shines unmistakably!
     if (revealedBundle) {
       drawConstellationOverlay(
@@ -945,7 +1407,9 @@ const SkyRenderer = (() => {
         'revealed',
         revealProgress,
         nowSec,
-        nightVision
+        nightVision,
+        placedLabels,
+        guideSheetOpen
       );
       // Re-stamp star cores cleanly over the golden lines
       for (let si = 0; si < revealedBundle.projectedStars.length; si++) {
@@ -965,7 +1429,36 @@ const SkyRenderer = (() => {
       }
     }
 
-    // 9. Guided locator arrow (when user picks a constellation to find)
+    // 9. Real-time Moon (with phase) & 7 major planets
+    if (showSolarSystem && solarSystem) {
+      drawSolarSystem(
+        solarSystem,
+        basis,
+        cx,
+        cy,
+        scale,
+        revealedBody,
+        revealProgress,
+        nowSec,
+        nightVision,
+        placedLabels,
+        guideSheetOpen
+      );
+    } else {
+      lastProjectedBodies = [];
+    }
+
+    // 10. Small-print constellation names on BOTH the main star/camera map and revealed guide map
+    drawConstellationLabels(
+      lastProjectedCenters,
+      revealedConstellation ? revealedConstellation.id : null,
+      nightVision,
+      placedLabels,
+      guideSheetOpen,
+      arMode
+    );
+
+    // 11. Guided locator arrow (when user picks a constellation or planet to find)
     if (guidedConstellation) {
       drawGuideArrow(
         guidedConstellation,
@@ -980,8 +1473,24 @@ const SkyRenderer = (() => {
       );
     }
 
-    // 10. Center aiming viewfinder reticle
-    drawReticle(cx, cy, !!targetMatch, !!revealedConstellation, nowSec, nightVision);
+    // 12. Center aiming viewfinder reticle
+    drawReticle(cx, cy, !!targetMatch, guideSheetOpen, nowSec, nightVision);
+  }
+
+  /**
+   * Pick a solar system body (Moon or planet) near a screen tap coordinate (x, y).
+   */
+  function pickSolarSystemAt(x, y, maxPx = 42) {
+    let best = null;
+    let bestD = maxPx;
+    for (const item of lastProjectedBodies) {
+      const d = Math.hypot(item.x - x, item.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = item.body;
+      }
+    }
+    return best;
   }
 
   /**
@@ -1004,6 +1513,7 @@ const SkyRenderer = (() => {
     init,
     resize,
     render,
+    pickSolarSystemAt,
     pickConstellationAt,
   };
 })();

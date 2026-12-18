@@ -279,6 +279,251 @@ select:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
+   Quick Info Box: Sun, Moon & Visible Planets (Rise, Set & Constellation)
+   -------------------------------------------------------------------------- */
+.solar-info-box {
+  position: fixed;
+  top: calc(64px + var(--safe-top));
+  left: 14px;
+  z-index: 18;
+  width: min(306px, calc(100vw - 28px));
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(2, 6, 18, 0.5);
+  overflow: hidden;
+  transition: width 0.2s ease, border-color 0.2s ease;
+}
+
+.solar-info-box.collapsed {
+  width: auto;
+}
+
+.solar-info-box.hidden-solar {
+  display: none;
+}
+
+.solar-info-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  color: var(--text-main);
+  font-size: 0.77rem;
+  font-weight: 700;
+  border-bottom: 1px solid var(--border-soft);
+  transition: background 0.16s ease;
+}
+
+.solar-info-box.collapsed .solar-info-header {
+  border-bottom-color: transparent;
+}
+
+.solar-info-header:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.solar-info-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+.solar-info-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.solar-info-summary {
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(98, 216, 238, 0.14);
+  border: 1px solid rgba(98, 216, 238, 0.3);
+  color: var(--teal);
+  white-space: nowrap;
+}
+
+.solar-info-chevron {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.solar-info-box.collapsed .solar-info-chevron {
+  transform: rotate(-90deg);
+}
+
+.solar-info-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(64vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.solar-info-box.collapsed .solar-info-list {
+  display: none;
+}
+
+.solar-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 11px;
+  text-align: left;
+  border-bottom: 1px solid rgba(160, 198, 255, 0.1);
+  transition: background 0.15s ease;
+}
+
+.solar-row:last-child {
+  border-bottom: none;
+}
+
+.solar-row:hover {
+  background: rgba(246, 201, 107, 0.11);
+}
+
+.solar-row.below-horizon {
+  background: rgba(3, 6, 16, 0.56);
+}
+
+.solar-row.below-horizon:hover {
+  background: rgba(246, 201, 107, 0.1);
+}
+
+.solar-row.below-horizon .solar-row-name {
+  color: var(--text-muted);
+}
+
+.solar-row.below-horizon .solar-row-symbol,
+.solar-row.below-horizon .solar-row-const,
+.solar-row.below-horizon .solar-row-times {
+  opacity: 0.72;
+}
+
+body.night-vision .solar-row.below-horizon {
+  background: rgba(10, 1, 2, 0.62);
+}
+
+.solar-horizon-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px;
+  background: rgba(3, 6, 16, 0.42);
+  border-top: 1px solid rgba(246, 201, 107, 0.35);
+  border-bottom: 1px solid rgba(160, 198, 255, 0.12);
+}
+
+.solar-horizon-divider::before,
+.solar-horizon-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(246, 201, 107, 0.55), transparent);
+}
+
+.solar-horizon-divider span {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--gold);
+  opacity: 0.88;
+}
+
+.solar-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.solar-row-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.solar-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(123, 144, 184, 0.45);
+  flex-shrink: 0;
+}
+
+.solar-status-dot.up {
+  background: var(--success);
+  box-shadow: 0 0 7px var(--success);
+}
+
+.solar-row-symbol {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.solar-row-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.solar-row-extra {
+  font-size: 0.67rem;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.solar-row-const {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--teal);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(98, 216, 238, 0.1);
+  border: 1px solid rgba(98, 216, 238, 0.22);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.solar-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 13px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.solar-row-times {
+  white-space: nowrap;
+}
+
+.solar-row-pos {
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.solar-row-pos.up {
+  color: var(--success);
+}
+
+/* --------------------------------------------------------------------------
    Guided Target Banner (when finding a constellation from the Atlas)
    -------------------------------------------------------------------------- */
 .guide-banner {
@@ -404,9 +649,9 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  max-width: 440px;
+  max-width: 500px;
 }
 
 .dock-side-btn {
@@ -449,23 +694,34 @@ select:focus-visible {
   background: rgba(246, 201, 107, 0.18);
 }
 
-.reveal-btn {
-  flex: 1;
-  max-width: 248px;
-  height: 56px;
-  padding: 0 20px;
+.dock-main-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 210px;
+  height: 54px;
+  padding: 0 16px;
   border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  background: linear-gradient(135deg, #f6c96b 0%, #e59e3e 100%);
-  color: #161006;
-  font-size: 1rem;
+  gap: 8px;
+  font-size: 0.92rem;
   font-weight: 800;
   letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: transform 0.18s ease, box-shadow 0.25s ease, filter 0.2s, border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.dock-main-btn svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.reveal-btn {
+  background: linear-gradient(135deg, #f6c96b 0%, #e59e3e 100%);
+  color: #161006;
   box-shadow: 0 8px 28px rgba(246, 201, 107, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  transition: transform 0.18s ease, box-shadow 0.25s ease, filter 0.2s;
 }
 
 body.night-vision .reveal-btn {
@@ -474,10 +730,30 @@ body.night-vision .reveal-btn {
   box-shadow: 0 8px 24px rgba(220, 45, 35, 0.45);
 }
 
-.reveal-btn svg {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
+.ar-cam-btn {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-main);
+  box-shadow: 0 6px 22px rgba(2, 6, 18, 0.42);
+}
+
+.ar-cam-btn:hover {
+  border-color: var(--border-gold);
+  color: var(--gold-bright);
+  transform: translateY(-1px);
+}
+
+.ar-cam-btn:active {
+  transform: scale(0.96);
+}
+
+.ar-cam-btn.active {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(246, 201, 107, 0.22);
+  box-shadow: 0 6px 22px rgba(246, 201, 107, 0.28);
 }
 
 .reveal-btn:hover {
@@ -1336,5 +1612,37 @@ body.night-vision .story-sentence.active-sentence {
 
   .welcome-hero {
     aspect-ratio: 16 / 9;
+  }
+
+  .dock-row {
+    gap: 8px;
+  }
+
+  .dock-side-btn {
+    min-width: 58px;
+    height: 50px;
+    padding: 0 8px;
+  }
+
+  .dock-main-btn {
+    height: 50px;
+    padding: 0 10px;
+    font-size: 0.82rem;
+    gap: 6px;
+  }
+
+  .dock-main-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .solar-info-box {
+    top: calc(58px + var(--safe-top));
+    left: 10px;
+    width: min(276px, calc(100vw - 20px));
+  }
+
+  .solar-info-list {
+    max-height: min(58vh, 390px);
   }
 }

@@ -42,13 +42,23 @@
 
     // Two-step targeting & reveal state
     targetMatch: null,
+    targetBodyMatch: null,
     revealedConstellation: null,
+    revealedBody: null,
     revealStartMs: 0,
     guidedConstellation: null,
+
+    // Real-time Solar System ephemeris cache
+    solarSystem: null,
+    solarSystemComputedAtMs: 0,
+    riseSetCacheKey: '',
+    riseSetCache: {},
+    solarInfoCollapsed: false,
 
     // Display toggles
     nightVision: false,
     showAllLines: false,
+    showSolarSystem: true,
     showGrid: true,
     arMode: false,
     arStream: null,
@@ -73,6 +83,12 @@
     nightVisionBtn: document.getElementById('night-vision-btn'),
     openSettingsBtn: document.getElementById('open-settings-btn'),
 
+    // Quick Info Box (Sun, Moon & Visible Planets)
+    solarInfoBox: document.getElementById('solar-info-box'),
+    solarInfoToggle: document.getElementById('solar-info-toggle'),
+    solarInfoSummary: document.getElementById('solar-info-summary'),
+    solarInfoList: document.getElementById('solar-info-list'),
+
     // Banners & Toast
     guideBanner: document.getElementById('guide-banner'),
     guideBannerText: document.getElementById('guide-banner-text'),
@@ -87,6 +103,7 @@
     revealBtn: document.getElementById('reveal-btn'),
     revealBtnLabel: document.getElementById('reveal-btn-label'),
     arToggleBtn: document.getElementById('ar-toggle-btn'),
+    arToggleLabel: document.getElementById('ar-toggle-label'),
 
     // Step 2 Guide Sheet
     guideSheet: document.getElementById('guide-sheet'),
@@ -128,6 +145,7 @@
     sensorStatusDesc: document.getElementById('sensor-status-desc'),
     setNightVision: document.getElementById('set-night-vision'),
     setAllLines: document.getElementById('set-all-lines'),
+    setSolarSystem: document.getElementById('set-solar-system'),
     setSkyGrid: document.getElementById('set-sky-grid'),
     setFov: document.getElementById('set-fov'),
     fovValue: document.getElementById('fov-value'),
@@ -175,6 +193,7 @@
       }
       if (typeof saved.nightVision === 'boolean') state.nightVision = saved.nightVision;
       if (typeof saved.showAllLines === 'boolean') state.showAllLines = saved.showAllLines;
+      if (typeof saved.showSolarSystem === 'boolean') state.showSolarSystem = saved.showSolarSystem;
       if (typeof saved.showGrid === 'boolean') state.showGrid = saved.showGrid;
       if (typeof saved.fovDeg === 'number') state.fovDeg = Astronomy.clamp(saved.fovDeg, 40, 90);
       if (typeof saved.compassOffsetDeg === 'number') {
@@ -203,6 +222,7 @@
           heardIds: Array.from(state.heardIds),
           nightVision: state.nightVision,
           showAllLines: state.showAllLines,
+          showSolarSystem: state.showSolarSystem,
           showGrid: state.showGrid,
           fovDeg: state.fovDeg,
           compassOffsetDeg: state.compassOffsetDeg,
@@ -228,6 +248,145 @@
 
   function getLST() {
     return Astronomy.lstDegrees(getEffectiveDate(), state.lon);
+  }
+
+  const QUICK_INFO_BODY_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'];
+
+  function formatShortTime(d) {
+    if (!d) return '—';
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function getBodyRiseSet(bodyId, date) {
+    const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}_${state.lat.toFixed(2)}_${state.lon.toFixed(2)}`;
+    if (state.riseSetCacheKey !== dayKey) {
+      state.riseSetCacheKey = dayKey;
+      state.riseSetCache = {};
+    }
+    if (!state.riseSetCache[bodyId]) {
+      state.riseSetCache[bodyId] = Astronomy.computeRiseSet(bodyId, date, state.lat, state.lon);
+    }
+    return state.riseSetCache[bodyId];
+  }
+
+  function getBodyConstellationName(body) {
+    const match = Astronomy.findTargetConstellation(
+      ConstellationData.CONSTELLATIONS,
+      body.ra,
+      body.dec,
+      65
+    );
+    return match ? match.constellation.name : '—';
+  }
+
+  function renderSolarInfoBox(force = false) {
+    if (!el.solarInfoBox || !el.solarInfoList) return;
+    el.solarInfoBox.classList.toggle('hidden-solar', !state.showSolarSystem);
+    if (!state.showSolarSystem) return;
+
+    const ss = getSolarSystem(force);
+    const effDate = getEffectiveDate();
+    const bodies = QUICK_INFO_BODY_IDS
+      .map((id) => ss.bodies.find((b) => b.id === id))
+      .filter(Boolean)
+      .sort((a, b) => b.alt - a.alt);
+
+    const aboveBodies = bodies.filter((b) => b.alt > 0);
+    const belowBodies = bodies.filter((b) => b.alt <= 0);
+
+    if (el.solarInfoSummary) {
+      el.solarInfoSummary.textContent = `${aboveBodies.length} up now`;
+    }
+
+    const renderRow = (b) => {
+      const meta = SolarSystemData.getMeta(b.id);
+      const rs = getBodyRiseSet(b.id, effDate);
+      const constName = getBodyConstellationName(b);
+      const isUp = b.alt > 0;
+      const dir = Astronomy.azimuthToCardinal(b.az);
+      const posLabel = isUp ? `${dir} ${Math.round(b.alt)}°` : `${dir} ${Math.round(b.alt)}°`;
+      const riseText = rs.alwaysUp
+        ? 'Always up'
+        : rs.alwaysDown
+          ? 'Never rises'
+          : `↑ ${formatShortTime(rs.rise)}  •  ↓ ${formatShortTime(rs.set)}`;
+      const extraTag =
+        b.type === 'moon'
+          ? `<span class="solar-row-extra">${b.illuminationPct}%</span>`
+          : '';
+
+      return `
+        <button class="solar-row ${isUp ? 'above-horizon' : 'below-horizon'}" type="button" data-quick-body="${b.id}" title="View ${escapeHtml(b.name)} in sky">
+          <div class="solar-row-top">
+            <span class="solar-row-name-wrap">
+              <span class="solar-status-dot ${isUp ? 'up' : ''}" aria-hidden="true"></span>
+              <span class="solar-row-symbol" aria-hidden="true">${meta ? meta.symbol : '•'}</span>
+              <span class="solar-row-name">${escapeHtml(b.name)}</span>
+              ${extraTag}
+            </span>
+            <span class="solar-row-const">${escapeHtml(constName)}</span>
+          </div>
+          <div class="solar-row-bottom">
+            <span class="solar-row-times">${riseText}</span>
+            <span class="solar-row-pos ${isUp ? 'up' : ''}">${posLabel}</span>
+          </div>
+        </button>
+      `;
+    };
+
+    const dividerHtml =
+      belowBodies.length > 0
+        ? `<div class="solar-horizon-divider" role="separator" aria-label="Horizon"><span>Horizon</span></div>`
+        : '';
+
+    el.solarInfoList.innerHTML =
+      aboveBodies.map(renderRow).join('') +
+      dividerHtml +
+      belowBodies.map(renderRow).join('');
+
+    el.solarInfoList.querySelectorAll('button[data-quick-body]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.quickBody;
+        const liveBody = getSolarSystem(true).bodies.find((x) => x.id === id);
+        if (!liveBody) return;
+        StoryAudio.unlockAudio();
+        if (state.revealedConstellation || state.revealedBody) {
+          closeConstellationGuide();
+        }
+        if (state.sensorMode) {
+          startGuidance(liveBody);
+          showToast(`Follow the arrow to find ${liveBody.name}!`);
+        } else {
+          aimAtConstellation(liveBody, true);
+        }
+      });
+    });
+  }
+
+  function getSolarSystem(force = false) {
+    const now = performance.now();
+    if (!force && state.solarSystem && now - state.solarSystemComputedAtMs < 1000) {
+      return state.solarSystem;
+    }
+    const date = getEffectiveDate();
+    const lst = Astronomy.lstDegrees(date, state.lon);
+    state.solarSystem = Astronomy.computeSolarSystem(date, lst, state.lat);
+    state.solarSystemComputedAtMs = now;
+    return state.solarSystem;
+  }
+
+  function findTargetSolarSystemBody(solarSystem, viewRaHours, viewDecDeg, maxAngleDeg = 7.5) {
+    if (!state.showSolarSystem || !solarSystem || !solarSystem.bodies) return null;
+    let best = null;
+    let bestDist = maxAngleDeg;
+    for (const body of solarSystem.bodies) {
+      const dist = Astronomy.angularSeparationRaDec(viewRaHours, viewDecDeg, body.ra, body.dec);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { body, angleDeg: dist };
+      }
+    }
+    return best;
   }
 
   function formatCoords(lat, lon) {
@@ -300,6 +459,8 @@
     });
 
     updateLocationDisplay();
+    getSolarSystem(true);
+    renderSolarInfoBox(true);
     if (focusId && !state.sensorMode) {
       const c = ConstellationData.CONSTELLATIONS.find((x) => x.id === focusId);
       if (c) aimAtConstellation(c, false);
@@ -322,6 +483,8 @@
         state.userLon = state.lon;
         state.userLocationName = state.locationName;
         updateLocationDisplay();
+        getSolarSystem(true);
+        renderSolarInfoBox(true);
         if (!silent) {
           showToast(`Location synced: ${formatCoords(state.lat, state.lon)}`);
         }
@@ -484,7 +647,8 @@
       el.arVideo.classList.add('active');
       state.arMode = true;
       el.arToggleBtn.classList.add('active');
-      showToast('AR Camera View on — star guides overlay your real sky!');
+      if (el.arToggleLabel) el.arToggleLabel.textContent = 'Exit Sky Cam';
+      showToast('Live Sky Cam on — star guides overlay your real sky!');
     } catch {
       showToast('Camera unavailable or permission declined — showing simulated night sky.');
     }
@@ -499,13 +663,16 @@
     el.arVideo.classList.remove('active');
     state.arMode = false;
     el.arToggleBtn.classList.remove('active');
+    if (el.arToggleLabel) el.arToggleLabel.textContent = 'Live Sky Cam';
   }
 
   /* ------------------------------------------------------------------------
      Smooth Sky Aiming & Slew Navigation
      ------------------------------------------------------------------------ */
   function getConstellationAltAz(c) {
-    return Astronomy.raDecToAltAz(c.center.ra, c.center.dec, getLST(), state.lat);
+    const ra = c.center ? c.center.ra : c.ra;
+    const dec = c.center ? c.center.dec : c.dec;
+    return Astronomy.raDecToAltAz(ra, dec, getLST(), state.lat);
   }
 
   function aimAtConstellation(c, animate = true, onDone = null) {
@@ -552,10 +719,41 @@
   }
 
   /* ------------------------------------------------------------------------
-     Step 2: Reveal Constellation Guide & Story Playback
+     Step 2: Reveal Constellation or Solar System Guide & Story Playback
      ------------------------------------------------------------------------ */
+  function getActiveStoryTarget() {
+    if (state.revealedConstellation) return state.revealedConstellation;
+    if (state.revealedBody) return SolarSystemData.getMeta(state.revealedBody.id);
+    return null;
+  }
+
+  function populateStoryReadAlong(storyObj) {
+    const intro = `${storyObj.name}, ${storyObj.meaning}.`;
+    const allSentences = [intro, ...StoryAudio.splitSentences(storyObj.story)];
+    el.storyText.innerHTML = allSentences
+      .map(
+        (sent, idx) =>
+          `<span class="story-sentence" data-idx="${idx}">${escapeHtml(sent)}</span> `
+      )
+      .join('');
+
+    el.storyText.querySelectorAll('.story-sentence').forEach((span) => {
+      span.addEventListener('click', () => {
+        const idx = Number(span.dataset.idx);
+        const audioSt = StoryAudio.getState();
+        if (!audioSt.constellation || audioSt.constellation.id !== storyObj.id) {
+          startFableFor(storyObj);
+          setTimeout(() => StoryAudio.jumpToSentence(idx), 60);
+        } else {
+          StoryAudio.jumpToSentence(idx);
+        }
+      });
+    });
+  }
+
   function revealConstellation(c, autoPlayStory = false) {
     if (!c) return;
+    state.revealedBody = null;
     state.revealedConstellation = c;
     state.revealStartMs = performance.now();
     clearGuidance();
@@ -580,29 +778,7 @@
       ${heardBadge}
     `;
 
-    // Render clickable read-along sentences for the ancient story
-    const intro = `${c.name}, ${c.meaning}.`;
-    const allSentences = [intro, ...StoryAudio.splitSentences(c.story)];
-    el.storyText.innerHTML = allSentences
-      .map(
-        (sent, idx) =>
-          `<span class="story-sentence" data-idx="${idx}">${escapeHtml(sent)}</span> `
-      )
-      .join('');
-
-    // Wire sentence click-to-jump
-    el.storyText.querySelectorAll('.story-sentence').forEach((span) => {
-      span.addEventListener('click', () => {
-        const idx = Number(span.dataset.idx);
-        const audioSt = StoryAudio.getState();
-        if (!audioSt.constellation || audioSt.constellation.id !== c.id) {
-          startFableFor(c);
-          setTimeout(() => StoryAudio.jumpToSentence(idx), 60);
-        } else {
-          StoryAudio.jumpToSentence(idx);
-        }
-      });
-    });
+    populateStoryReadAlong(c);
 
     // Show Guide Sheet, hide Step 1 Dock
     el.skyDock.classList.add('dock-hidden');
@@ -612,9 +788,85 @@
       setGuideTab('story');
       startFableFor(c);
     } else {
-      // If a different constellation's story was playing, stop it cleanly
       const audioSt = StoryAudio.getState();
       if (audioSt.constellation && audioSt.constellation.id !== c.id) {
+        StoryAudio.stop();
+      }
+      setGuideTab('guide');
+      updatePlayButtonUI();
+    }
+  }
+
+  function revealSolarSystemBody(body, autoPlayStory = false) {
+    if (!body) return;
+    const meta = SolarSystemData.getMeta(body.id);
+    if (!meta) return;
+
+    // Refresh live position for accuracy
+    const ss = getSolarSystem(true);
+    const liveBody = ss.bodies.find((b) => b.id === body.id) || body;
+
+    state.revealedConstellation = null;
+    state.revealedBody = liveBody;
+    state.revealStartMs = performance.now();
+    clearGuidance();
+
+    StoryAudio.playRevealChime();
+
+    el.guideEmblem.textContent = meta.symbol;
+    el.guideName.textContent = meta.name;
+    el.guideMeaning.textContent =
+      liveBody.type === 'moon'
+        ? `${liveBody.phaseName} (${liveBody.illuminationPct}% illuminated)`
+        : meta.meaning;
+    el.guideSpotTip.textContent = meta.spotTip;
+    el.guideFunFact.textContent = meta.funFact;
+
+    const posText = Astronomy.describePosition(liveBody.alt, liveBody.az);
+    const nearestConst = Astronomy.findTargetConstellation(
+      ConstellationData.CONSTELLATIONS,
+      liveBody.ra,
+      liveBody.dec,
+      45
+    );
+    const backdropChip = nearestConst
+      ? `<span class="meta-chip">In ${escapeHtml(nearestConst.constellation.name)}</span>`
+      : '';
+
+    const effDate = getEffectiveDate();
+    const rs = getBodyRiseSet(liveBody.id, effDate);
+    const riseSetChip = rs.alwaysUp
+      ? '<span class="meta-chip">Always above horizon</span>'
+      : rs.alwaysDown
+        ? '<span class="meta-chip">Below horizon all day</span>'
+        : `<span class="meta-chip">↑ ${formatShortTime(rs.rise)} • ↓ ${formatShortTime(rs.set)}</span>`;
+
+    const detailChip =
+      liveBody.type === 'sun'
+        ? `<span class="meta-chip">${liveBody.distAU.toFixed(3)} AU away</span>`
+        : liveBody.type === 'moon'
+          ? `<span class="meta-chip">${liveBody.distKm.toLocaleString()} km away</span>`
+          : `<span class="meta-chip">Mag ${liveBody.mag.toFixed(1)} • ${liveBody.distAU.toFixed(2)} AU</span>`;
+
+    el.guideChips.innerHTML = `
+      <span class="meta-chip accent">${posText}</span>
+      ${riseSetChip}
+      ${backdropChip}
+      ${detailChip}
+      <span class="meta-chip">${meta.culture}</span>
+    `;
+
+    populateStoryReadAlong(meta);
+
+    el.skyDock.classList.add('dock-hidden');
+    el.guideSheet.classList.add('open');
+
+    if (autoPlayStory) {
+      setGuideTab('story');
+      startFableFor(meta);
+    } else {
+      const audioSt = StoryAudio.getState();
+      if (audioSt.constellation && audioSt.constellation.id !== meta.id) {
         StoryAudio.stop();
       }
       setGuideTab('guide');
@@ -625,6 +877,7 @@
   function closeConstellationGuide() {
     StoryAudio.stop();
     state.revealedConstellation = null;
+    state.revealedBody = null;
     el.guideSheet.classList.remove('open');
     el.skyDock.classList.remove('dock-hidden');
   }
@@ -642,7 +895,9 @@
   function startFableFor(c) {
     if (!c) return;
     setGuideTab('story');
-    markConstellationHeard(c.id);
+    if (ConstellationData.CONSTELLATIONS.some((x) => x.id === c.id)) {
+      markConstellationHeard(c.id);
+    }
 
     StoryAudio.toggle(c, {
       onSentence: (idx) => {
@@ -669,10 +924,11 @@
 
   function updatePlayButtonUI() {
     const audioSt = StoryAudio.getState();
+    const activeTarget = getActiveStoryTarget();
     const isThisConstellation =
-      state.revealedConstellation &&
+      activeTarget &&
       audioSt.constellation &&
-      audioSt.constellation.id === state.revealedConstellation.id;
+      audioSt.constellation.id === activeTarget.id;
     const isPlaying = isThisConstellation && audioSt.state === 'playing';
     const isPaused = isThisConstellation && audioSt.state === 'paused';
 
@@ -716,7 +972,13 @@
   function handleRevealTrigger() {
     StoryAudio.unlockAudio();
 
-    // 1. If a constellation is currently right in the viewfinder reticle, reveal it immediately!
+    // 1. If the user is aiming right at the Moon or a planet, reveal it!
+    if (state.targetBodyMatch && state.targetBodyMatch.body) {
+      revealSolarSystemBody(state.targetBodyMatch.body, false);
+      return;
+    }
+
+    // 2. If a constellation is currently right in the viewfinder reticle, reveal it immediately!
     if (state.targetMatch && state.targetMatch.constellation) {
       revealConstellation(state.targetMatch.constellation, false);
       return;
@@ -775,11 +1037,83 @@
   function renderAtlasList() {
     const lst = getLST();
     const q = state.atlasQuery.trim().toLowerCase();
+    const ss = getSolarSystem(true);
 
-    const enriched = ConstellationData.CONSTELLATIONS.map((c) => {
-      const aa = Astronomy.raDecToAltAz(c.center.ra, c.center.dec, lst, state.lat);
-      return { c, alt: aa.alt, az: aa.az, visible: aa.alt > 2 };
-    });
+    // Build Solar System cards for "Moon & Planets" filter or matching searches
+    const solarItems = ss.bodies
+      .map((body) => {
+        const meta = SolarSystemData.getMeta(body.id);
+        return { body, meta, alt: body.alt, az: body.az, visible: body.alt > 0 };
+      })
+      .filter(({ body, meta }) => {
+        if (!meta) return false;
+        if (state.atlasFilter === 'planets') {
+          if (!q) return true;
+          const hay = `${body.name} ${meta.meaning} ${meta.culture} ${body.phaseName || ''}`.toLowerCase();
+          return hay.includes(q);
+        }
+        if (q) {
+          const hay = `${body.name} ${meta.meaning} ${body.phaseName || ''}`.toLowerCase();
+          return hay.includes(q);
+        }
+        return false;
+      })
+      .sort((a, b) => {
+        const order = (x) => (x.body.type === 'sun' ? 0 : x.body.type === 'moon' ? 1 : 2);
+        if (order(a) !== order(b)) return order(a) - order(b);
+        return b.alt - a.alt;
+      });
+
+    const effDate = getEffectiveDate();
+    const renderSolarCard = ({ body, meta, alt, az, visible }) => {
+      const dir = Astronomy.azimuthToCardinal(az);
+      const rs = getBodyRiseSet(body.id, effDate);
+      const constName = getBodyConstellationName(body);
+      const rsText = rs.alwaysUp
+        ? 'Always up'
+        : rs.alwaysDown
+          ? 'Never rises'
+          : `↑ ${formatShortTime(rs.rise)} ↓ ${formatShortTime(rs.set)}`;
+      const extra =
+        body.type === 'sun'
+          ? `In ${constName} • ${rsText}`
+          : body.type === 'moon'
+            ? `${body.phaseName} (${body.illuminationPct}%) • In ${constName} • ${rsText}`
+            : `In ${constName} • Mag ${body.mag.toFixed(1)} • ${rsText}`;
+      const statusHtml = visible
+        ? `<span class="vis-tag">● Visible Now</span> • ${dir} (Alt ${Math.round(alt)}°) • ${extra}`
+        : `Below horizon • ${dir} (Alt ${Math.round(alt)}°) • ${extra}`;
+      return `
+        <div class="atlas-item">
+          <div class="atlas-item-left">
+            <div class="atlas-icon" aria-hidden="true">${meta.symbol}</div>
+            <div class="atlas-item-info">
+              <div class="atlas-item-name">
+                <span>${escapeHtml(body.name)}</span>
+                <span style="font-weight:500;color:var(--text-muted);font-size:0.82rem;">— ${escapeHtml(meta.meaning)}</span>
+              </div>
+              <div class="atlas-item-sub">${statusHtml}</div>
+            </div>
+          </div>
+          <div class="atlas-item-actions">
+            <button class="atlas-btn" data-solar-action="find" data-solar-id="${body.id}" type="button">
+              ${state.sensorMode ? 'Guide Me' : 'View Sky'}
+            </button>
+            <button class="atlas-listen-btn" data-solar-action="listen" data-solar-id="${body.id}" type="button" title="Hear ${escapeHtml(body.name)} myth" aria-label="Hear ${escapeHtml(body.name)} myth">
+              🔊
+            </button>
+          </div>
+        </div>
+      `;
+    };
+
+    const enriched =
+      state.atlasFilter === 'planets'
+        ? []
+        : ConstellationData.CONSTELLATIONS.map((c) => {
+            const aa = Astronomy.raDecToAltAz(c.center.ra, c.center.dec, lst, state.lat);
+            return { c, alt: aa.alt, az: aa.az, visible: aa.alt > 2 };
+          });
 
     const filtered = enriched
       .filter(({ c, visible }) => {
@@ -803,13 +1137,14 @@
       })
       .sort((a, b) => b.alt - a.alt);
 
-    if (!filtered.length) {
+    if (!filtered.length && !solarItems.length) {
       el.atlasList.innerHTML =
-        '<p style="text-align:center;color:var(--text-muted);padding:18px 0;">No constellations match that filter right now. Try switching to "All 88"!</p>';
+        '<p style="text-align:center;color:var(--text-muted);padding:18px 0;">No celestial objects match that filter right now. Try switching to "All 88" or "Moon &amp; Planets"!</p>';
       return;
     }
 
-    el.atlasList.innerHTML = filtered
+    const solarHtml = solarItems.map(renderSolarCard).join('');
+    const constHtml = filtered
       .map(({ c, alt, az, visible }) => {
         const heard = state.heardIds.has(c.id);
         const dir = Astronomy.azimuthToCardinal(az);
@@ -841,6 +1176,40 @@
         `;
       })
       .join('');
+
+    el.atlasList.innerHTML = solarHtml + constHtml;
+
+    el.atlasList.querySelectorAll('button[data-solar-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.solarId;
+        const action = btn.dataset.solarAction;
+        const body = getSolarSystem(true).bodies.find((b) => b.id === id);
+        if (!body) return;
+
+        if (!state.showSolarSystem) {
+          state.showSolarSystem = true;
+          if (el.setSolarSystem) el.setSolarSystem.checked = true;
+          saveState();
+        }
+
+        closeAtlas();
+        if (action === 'listen') {
+          if (!state.sensorMode) {
+            aimAtConstellation(body, true, () => revealSolarSystemBody(body, true));
+          } else {
+            revealSolarSystemBody(body, true);
+          }
+        } else {
+          if (state.sensorMode) {
+            closeConstellationGuide();
+            startGuidance(body);
+            showToast(`Follow the arrow to aim your phone at ${body.name}!`);
+          } else {
+            aimAtConstellation(body, true, () => revealSolarSystemBody(body, false));
+          }
+        }
+      });
+    });
 
     el.atlasList.querySelectorAll('button[data-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -962,15 +1331,27 @@
       if (!pointers.has(e.pointerId)) return;
       pointers.delete(e.pointerId);
 
-      // Treat clean short tap as picking a constellation in the sky!
+      // Treat clean short tap as picking the Moon, a planet, or a constellation in the sky!
       if (pointers.size === 0 && isDragging && totalDragPx < 9) {
-        const picked = SkyRenderer.pickConstellationAt(e.clientX, e.clientY, 72);
-        if (picked) {
+        const pickedBody = state.showSolarSystem
+          ? SkyRenderer.pickSolarSystemAt(e.clientX, e.clientY, 42)
+          : null;
+        if (pickedBody) {
           StoryAudio.unlockAudio();
           if (!state.sensorMode) {
-            aimAtConstellation(picked, true, () => revealConstellation(picked, false));
+            aimAtConstellation(pickedBody, true, () => revealSolarSystemBody(pickedBody, false));
           } else {
-            revealConstellation(picked, false);
+            revealSolarSystemBody(pickedBody, false);
+          }
+        } else {
+          const picked = SkyRenderer.pickConstellationAt(e.clientX, e.clientY, 72);
+          if (picked) {
+            StoryAudio.unlockAudio();
+            if (!state.sensorMode) {
+              aimAtConstellation(picked, true, () => revealConstellation(picked, false));
+            } else {
+              revealConstellation(picked, false);
+            }
           }
         }
       }
@@ -1048,6 +1429,7 @@
      Main 60 FPS Animation & Targeting Loop
      ------------------------------------------------------------------------ */
   let lastHudUpdateMs = 0;
+  let lastSolarInfoUpdateMs = 0;
 
   function tick(nowMs) {
     const nowSec = nowMs * 0.001;
@@ -1096,9 +1478,16 @@
       }
     }
 
-    // 2. Compute current sky LST & what constellation the device is pointing at
+    // 2. Compute current sky LST, Solar System positions & what the device is pointing at
     const lstDeg = getLST();
+    const solarSystem = getSolarSystem(false);
     const centerRaDec = Astronomy.altAzToRaDec(state.viewAlt, state.viewAz, lstDeg, state.lat);
+    state.targetBodyMatch = findTargetSolarSystemBody(
+      solarSystem,
+      centerRaDec.ra,
+      centerRaDec.dec,
+      7.5
+    );
     state.targetMatch = Astronomy.findTargetConstellation(
       ConstellationData.CONSTELLATIONS,
       centerRaDec.ra,
@@ -1106,14 +1495,21 @@
       19
     );
 
+    // Keep revealed solar system body coordinates synced with live clock
+    if (state.revealedBody && solarSystem) {
+      const updated = solarSystem.bodies.find((b) => b.id === state.revealedBody.id);
+      if (updated) state.revealedBody = updated;
+    }
+
     // If following a guided arrow and we've aimed right onto the target, celebrate!
     if (state.guidedConstellation) {
-      const targetAA = Astronomy.raDecToAltAz(
-        state.guidedConstellation.center.ra,
-        state.guidedConstellation.center.dec,
-        lstDeg,
-        state.lat
-      );
+      const gRa = state.guidedConstellation.center
+        ? state.guidedConstellation.center.ra
+        : state.guidedConstellation.ra;
+      const gDec = state.guidedConstellation.center
+        ? state.guidedConstellation.center.dec
+        : state.guidedConstellation.dec;
+      const targetAA = Astronomy.raDecToAltAz(gRa, gDec, lstDeg, state.lat);
       const sep = Astronomy.angularSeparationAltAz(
         state.viewAz,
         state.viewAlt,
@@ -1123,12 +1519,17 @@
       if (sep < 11) {
         const found = state.guidedConstellation;
         clearGuidance();
-        revealConstellation(found, false);
+        if (found.type === 'sun' || found.type === 'moon' || found.type === 'planet') {
+          revealSolarSystemBody(found, false);
+        } else {
+          revealConstellation(found, false);
+        }
       }
     }
 
     // 3. Render Live Sky Canvas
-    const revealProgress = state.revealedConstellation
+    const hasRevealed = !!(state.revealedConstellation || state.revealedBody);
+    const revealProgress = hasRevealed
       ? Astronomy.clamp((nowMs - state.revealStartMs) / 760, 0, 1)
       : 0;
 
@@ -1139,10 +1540,13 @@
       fovDeg: state.fovDeg,
       lstDeg,
       latDeg: state.lat,
-      targetMatch: state.targetMatch,
+      targetMatch: state.targetBodyMatch || state.targetMatch,
       revealedConstellation: state.revealedConstellation,
+      revealedBody: state.revealedBody,
       revealProgress,
       guidedConstellation: state.guidedConstellation,
+      solarSystem,
+      showSolarSystem: state.showSolarSystem,
       showAllLines: state.showAllLines,
       showGrid: state.showGrid,
       arMode: state.arMode,
@@ -1158,8 +1562,14 @@
         state.viewAlt
       )}°`;
 
-      if (!state.revealedConstellation) {
-        if (state.targetMatch) {
+      if (!hasRevealed) {
+        if (state.targetBodyMatch) {
+          const b = state.targetBodyMatch.body;
+          el.aimHint.classList.add('spotted');
+          el.aimHintText.textContent = `${b.name} in sights — tap Reveal Guide!`;
+          el.revealBtn.classList.add('pulse');
+          el.revealBtnLabel.textContent = 'Reveal Guide';
+        } else if (state.targetMatch) {
           el.aimHint.classList.add('spotted');
           el.aimHintText.textContent = 'Constellation in sights — tap Reveal Guide!';
           el.revealBtn.classList.add('pulse');
@@ -1173,6 +1583,12 @@
           el.revealBtnLabel.textContent = 'Reveal Nearest';
         }
       }
+    }
+
+    // Refresh Quick Info Box every ~15s in live mode so altitudes stay fresh
+    if (nowMs - lastSolarInfoUpdateMs > 15000) {
+      lastSolarInfoUpdateMs = nowMs;
+      renderSolarInfoBox(false);
     }
 
     requestAnimationFrame(tick);
@@ -1220,10 +1636,19 @@
 
     el.guideBannerClose.addEventListener('click', clearGuidance);
 
+    // Quick Info Box collapse/expand toggle
+    if (el.solarInfoToggle && el.solarInfoBox) {
+      el.solarInfoToggle.addEventListener('click', () => {
+        state.solarInfoCollapsed = !state.solarInfoCollapsed;
+        el.solarInfoBox.classList.toggle('collapsed', state.solarInfoCollapsed);
+        el.solarInfoToggle.setAttribute('aria-expanded', String(!state.solarInfoCollapsed));
+      });
+    }
+
     // Step 2 Guide Sheet controls
     el.fablePlayBtn.addEventListener('click', () => {
       StoryAudio.unlockAudio();
-      startFableFor(state.revealedConstellation);
+      startFableFor(getActiveStoryTarget());
     });
 
     el.closeGuideBtn.addEventListener('click', closeConstellationGuide);
@@ -1234,9 +1659,10 @@
     el.tabStory.addEventListener('click', () => setGuideTab('story'));
 
     el.storyReplayBtn.addEventListener('click', () => {
-      if (!state.revealedConstellation) return;
+      const target = getActiveStoryTarget();
+      if (!target) return;
       StoryAudio.stop();
-      startFableFor(state.revealedConstellation);
+      startFableFor(target);
     });
 
     el.storyStopBtn.addEventListener('click', () => {
@@ -1294,6 +1720,17 @@
       state.showAllLines = e.target.checked;
       saveState();
     });
+
+    if (el.setSolarSystem) {
+      el.setSolarSystem.addEventListener('change', (e) => {
+        state.showSolarSystem = e.target.checked;
+        if (!state.showSolarSystem && state.revealedBody) {
+          closeConstellationGuide();
+        }
+        renderSolarInfoBox(true);
+        saveState();
+      });
+    }
 
     el.setSkyGrid.addEventListener('change', (e) => {
       state.showGrid = e.target.checked;
@@ -1372,7 +1809,7 @@
           el.settingsModal.classList.remove('open');
         } else if (el.atlasModal.classList.contains('open')) {
           closeAtlas();
-        } else if (state.revealedConstellation) {
+        } else if (state.revealedConstellation || state.revealedBody) {
           closeConstellationGuide();
         }
       }
@@ -1416,6 +1853,7 @@
     // Apply loaded preferences to UI
     applyNightVision(state.nightVision);
     el.setAllLines.checked = state.showAllLines;
+    if (el.setSolarSystem) el.setSolarSystem.checked = state.showSolarSystem;
     el.setSkyGrid.checked = state.showGrid;
     setFov(state.fovDeg);
     el.setCompassOffset.value = String(state.compassOffsetDeg);
@@ -1433,6 +1871,7 @@
 
     updateProgressUI();
     updateLocationDisplay();
+    renderSolarInfoBox(true);
     aimAtBestVisibleConstellation();
     registerServiceWorker();
 
