@@ -81,6 +81,7 @@
     hudDirection: document.getElementById('hud-direction'),
     sensorToggleBtn: document.getElementById('sensor-toggle-btn'),
     nightVisionBtn: document.getElementById('night-vision-btn'),
+    hudShareBtn: document.getElementById('hud-share-btn'),
     openSettingsBtn: document.getElementById('open-settings-btn'),
 
     // Quick Info Box (Sun, Moon & Visible Planets)
@@ -114,6 +115,7 @@
     fablePlayBtn: document.getElementById('fable-play-btn'),
     fablePlayIcon: document.getElementById('fable-play-icon'),
     fablePlayLabel: document.getElementById('fable-play-label'),
+    guideShareBtn: document.getElementById('guide-share-btn'),
     closeGuideBtn: document.getElementById('close-guide-btn'),
     tabGuide: document.getElementById('tab-guide'),
     tabStory: document.getElementById('tab-story'),
@@ -170,6 +172,110 @@
     toastTimer = setTimeout(() => {
       el.toast.classList.remove('visible');
     }, durationMs);
+  }
+
+  /* ------------------------------------------------------------------------
+     Share Sky View / Constellation / Solar System Body
+     ------------------------------------------------------------------------ */
+  function buildSharePayload(preferRevealed = false) {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const activeBody =
+      state.revealedBody ||
+      (!preferRevealed && state.targetBodyMatch ? state.targetBodyMatch.body : null);
+    const activeConst =
+      state.revealedConstellation ||
+      (!preferRevealed && state.targetMatch ? state.targetMatch.constellation : null);
+
+    if (activeBody) {
+      const meta = SolarSystemData.getMeta(activeBody.id);
+      const url = `${baseUrl}?body=${encodeURIComponent(activeBody.id)}`;
+      const subtitle =
+        activeBody.type === 'moon'
+          ? `${activeBody.phaseName} (${activeBody.illuminationPct}%)`
+          : meta
+            ? meta.meaning
+            : '';
+      return {
+        title: `${activeBody.name} — Starry Fables`,
+        text: subtitle
+          ? `Look at ${activeBody.name} (${subtitle}) in Starry Fables!`
+          : `Look at ${activeBody.name} in Starry Fables!`,
+        url,
+      };
+    }
+
+    if (activeConst) {
+      const url = `${baseUrl}?constellation=${encodeURIComponent(activeConst.id)}`;
+      return {
+        title: `${activeConst.name} (${activeConst.meaning}) — Starry Fables`,
+        text: `Explore ${activeConst.name}, ${activeConst.meaning}, and hear its ancient fable in Starry Fables!`,
+        url,
+      };
+    }
+
+    return {
+      title: 'Starry Fables — Live Night Sky & Constellation Stories',
+      text: 'Point your phone at the night sky to discover all 88 constellations, the Sun, Moon & planets, and hear their ancient fables!',
+      url: baseUrl,
+    };
+  }
+
+  async function copyTextFallback(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  async function shareCurrentSky(preferRevealed = false) {
+    const payload = buildSharePayload(preferRevealed);
+    if (navigator.share) {
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await copyTextFallback(`${payload.text} ${payload.url}`);
+      showToast('Share link copied to clipboard!');
+    } catch {
+      showToast(`Share URL: ${payload.url}`, 4200);
+    }
+  }
+
+  function handleDeepLinkFromURL() {
+    const params = new URLSearchParams(window.location.search || '');
+    const bodyId = params.get('body');
+    const constId = params.get('constellation');
+    if (bodyId) {
+      const body = getSolarSystem(true).bodies.find((b) => b.id === bodyId);
+      if (body) {
+        el.welcomeModal.classList.remove('open');
+        aimAtConstellation(body, false, () => revealSolarSystemBody(body, false));
+        return true;
+      }
+    }
+    if (constId) {
+      const c = ConstellationData.CONSTELLATIONS.find((x) => x.id === constId);
+      if (c) {
+        el.welcomeModal.classList.remove('open');
+        aimAtConstellation(c, false, () => revealConstellation(c, false));
+        return true;
+      }
+    }
+    return false;
   }
 
   /* ------------------------------------------------------------------------
@@ -1629,6 +1735,10 @@
       showToast(state.nightVision ? 'Red Night-Vision Mode On' : 'Standard Starlight Colors');
     });
 
+    if (el.hudShareBtn) {
+      el.hudShareBtn.addEventListener('click', () => shareCurrentSky(false));
+    }
+
     el.openSettingsBtn.addEventListener('click', () => {
       updateLocationDisplay();
       el.settingsModal.classList.add('open');
@@ -1650,6 +1760,10 @@
       StoryAudio.unlockAudio();
       startFableFor(getActiveStoryTarget());
     });
+
+    if (el.guideShareBtn) {
+      el.guideShareBtn.addEventListener('click', () => shareCurrentSky(true));
+    }
 
     el.closeGuideBtn.addEventListener('click', closeConstellationGuide);
     el.backToSkyBtn.addEventListener('click', closeConstellationGuide);
@@ -1872,7 +1986,9 @@
     updateProgressUI();
     updateLocationDisplay();
     renderSolarInfoBox(true);
-    aimAtBestVisibleConstellation();
+    if (!handleDeepLinkFromURL()) {
+      aimAtBestVisibleConstellation();
+    }
     registerServiceWorker();
 
     requestAnimationFrame(tick);

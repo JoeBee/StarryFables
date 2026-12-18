@@ -931,6 +931,34 @@ body.night-vision .fable-play-btn {
   color: var(--text-main);
 }
 
+.guide-share-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-soft);
+  color: var(--text-main);
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s;
+}
+
+.guide-share-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.guide-share-btn:hover {
+  background: rgba(246, 201, 107, 0.16);
+  border-color: var(--border-gold);
+  color: var(--gold-bright);
+}
+
+.guide-share-btn:active {
+  transform: scale(0.93);
+}
+
 .guide-body {
   padding: 12px 16px 14px;
   overflow-y: auto;
