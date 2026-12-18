@@ -188,34 +188,36 @@
 
     if (activeBody) {
       const meta = SolarSystemData.getMeta(activeBody.id);
+      const icon = meta ? meta.symbol : '🪐';
       const url = `${baseUrl}?body=${encodeURIComponent(activeBody.id)}`;
       const subtitle =
         activeBody.type === 'moon'
-          ? `${activeBody.phaseName} (${activeBody.illuminationPct}%)`
+          ? `${activeBody.phaseName} (${activeBody.illuminationPct}% lit)`
           : meta
             ? meta.meaning
             : '';
       return {
-        title: `${activeBody.name} — Starry Fables`,
+        title: `${icon} ${activeBody.name} — Starry Fables`,
         text: subtitle
-          ? `Look at ${activeBody.name} (${subtitle}) in Starry Fables!`
-          : `Look at ${activeBody.name} in Starry Fables!`,
+          ? `✨ ${icon} Track ${activeBody.name} (${subtitle}) live in the sky & hear its ancient story in Starry Fables! 🔭🌌`
+          : `✨ ${icon} Track ${activeBody.name} live in the sky & hear its ancient story in Starry Fables! 🔭🌌`,
         url,
       };
     }
 
     if (activeConst) {
+      const icon = activeConst.symbol || '✨';
       const url = `${baseUrl}?constellation=${encodeURIComponent(activeConst.id)}`;
       return {
-        title: `${activeConst.name} (${activeConst.meaning}) — Starry Fables`,
-        text: `Explore ${activeConst.name}, ${activeConst.meaning}, and hear its ancient fable in Starry Fables!`,
+        title: `${icon} ${activeConst.name} (${activeConst.meaning}) — Starry Fables`,
+        text: `✨ ${icon} Spot ${activeConst.name}, ${activeConst.meaning}, in the live night sky & hear its ancient fable in Starry Fables! 🔭🌌`,
         url,
       };
     }
 
     return {
-      title: 'Starry Fables — Live Night Sky & Constellation Stories',
-      text: 'Point your phone at the night sky to discover all 88 constellations, the Sun, Moon & planets, and hear their ancient fables!',
+      title: '✨ Starry Fables — Live Night Sky, Planets & Ancient Fables',
+      text: '✨🌌 Point your phone at the stars! Discover all 88 constellations, track the live Sun, Moon & planets, and hear ancient sky fables — 100% free & offline! 🔭🪐',
       url: baseUrl,
     };
   }
@@ -248,8 +250,8 @@
       }
     }
     try {
-      await copyTextFallback(`${payload.text} ${payload.url}`);
-      showToast('Share link copied to clipboard!');
+      await copyTextFallback(`${payload.text}\n${payload.url}`);
+      showToast('✨ Sky invite copied! Share it with fellow stargazers!');
     } catch {
       showToast(`Share URL: ${payload.url}`, 4200);
     }

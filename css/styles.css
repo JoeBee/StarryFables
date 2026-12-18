@@ -932,31 +932,47 @@ body.night-vision .fable-play-btn {
 }
 
 .guide-share-btn {
-  width: 36px;
   height: 36px;
-  border-radius: 50%;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--border-soft);
-  color: var(--text-main);
-  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s;
+  gap: 5px;
+  background: linear-gradient(135deg, rgba(98, 216, 238, 0.18), rgba(246, 201, 107, 0.2));
+  border: 1px solid rgba(246, 201, 107, 0.48);
+  color: var(--gold-bright);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px rgba(98, 216, 238, 0.16);
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s, box-shadow 0.2s;
 }
 
 .guide-share-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .guide-share-btn:hover {
-  background: rgba(246, 201, 107, 0.16);
-  border-color: var(--border-gold);
-  color: var(--gold-bright);
+  background: linear-gradient(135deg, rgba(98, 216, 238, 0.28), rgba(246, 201, 107, 0.32));
+  border-color: var(--gold);
+  box-shadow: 0 4px 16px rgba(246, 201, 107, 0.28);
 }
 
 .guide-share-btn:active {
-  transform: scale(0.93);
+  transform: scale(0.95);
+}
+
+#hud-share-btn {
+  border-color: rgba(98, 216, 238, 0.38);
+  color: var(--teal);
+}
+
+#hud-share-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
 }
 
 .guide-body {
