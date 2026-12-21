@@ -4,21 +4,22 @@
  * so stargazing works reliably even far away from Wi-Fi or cell service.
  */
 
-const CACHE_NAME = 'starry-fables-v26';
+const APP_VERSION = '27';
+const CACHE_NAME = `starry-fables-v${APP_VERSION}`;
 
 const APP_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css',
-  './js/astronomy.js',
-  './js/constellations.js',
-  './js/constellations-part2.js',
-  './js/constellations-part3.js',
-  './js/solar-system.js',
-  './js/audio.js',
-  './js/sky-renderer.js',
-  './js/app.js',
+  `./css/styles.css?v=${APP_VERSION}`,
+  `./js/astronomy.js?v=${APP_VERSION}`,
+  `./js/constellations.js?v=${APP_VERSION}`,
+  `./js/constellations-part2.js?v=${APP_VERSION}`,
+  `./js/constellations-part3.js?v=${APP_VERSION}`,
+  `./js/solar-system.js?v=${APP_VERSION}`,
+  `./js/audio.js?v=${APP_VERSION}`,
+  `./js/sky-renderer.js?v=${APP_VERSION}`,
+  `./js/app.js?v=${APP_VERSION}`,
   './StarryFables1.jpg',
   './StarryFables2.jpg',
   './assets/welcome-hero.jpg',
@@ -33,7 +34,16 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          APP_ASSETS.map((url) =>
+            fetch(new Request(url, { cache: 'reload' })).then((response) => {
+              if (!response.ok) throw new Error(`Failed to cache ${url}: ${response.status}`);
+              return cache.put(url, response);
+            })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -64,7 +74,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isNavOrCode) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-store' })
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
