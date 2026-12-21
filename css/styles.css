@@ -685,7 +685,9 @@ body.night-vision .solar-row.below-horizon {
 .aim-hint {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  max-width: calc(100vw - 28px);
   padding: 6px 14px;
   border-radius: var(--radius-pill);
   background: var(--bg-panel);
@@ -693,6 +695,7 @@ body.night-vision .solar-row.below-horizon {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   font-size: 0.82rem;
+  text-align: center;
   color: var(--text-muted);
   transition: border-color 0.25s, color 0.25s, box-shadow 0.25s;
 }

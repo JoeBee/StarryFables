@@ -42,6 +42,7 @@
 
     // Two-step targeting & reveal state
     targetMatch: null,
+    targetStarMatch: null,
     targetBodyMatch: null,
     revealedConstellation: null,
     revealedBody: null,
@@ -470,6 +471,77 @@
     state.solarSystem = Astronomy.computeSolarSystem(date, lst, state.lat);
     state.solarSystemComputedAtMs = now;
     return state.solarSystem;
+  }
+
+  const STAR_TINT_LABELS = {
+    O: 'Blue',
+    B: 'Blue-white',
+    A: null,
+    F: 'Yellow-white',
+    G: 'Yellow',
+    K: 'Orange',
+    M: 'Red-orange',
+  };
+
+  function getStarTint(spectralType) {
+    return Object.prototype.hasOwnProperty.call(STAR_TINT_LABELS, spectralType)
+      ? STAR_TINT_LABELS[spectralType]
+      : null;
+  }
+
+  function findTargetStar(viewRaHours, viewDecDeg, maxAngleDeg = 2.6) {
+    let best = null;
+    let bestDist = maxAngleDeg;
+    const constellations = ConstellationData.CONSTELLATIONS;
+    for (let ci = 0; ci < constellations.length; ci++) {
+      const c = constellations[ci];
+      const stars = c.stars;
+      if (!stars) continue;
+      for (let si = 0; si < stars.length; si++) {
+        const star = stars[si];
+        if (!star || !star.name) continue;
+        const dist = Astronomy.angularSeparationRaDec(viewRaHours, viewDecDeg, star.ra, star.dec);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { star, constellation: c, angleDeg: dist };
+        }
+      }
+    }
+    return best;
+  }
+
+  const BODY_TINT_LABELS = {
+    sun: 'Yellow-white',
+    moon: null,
+    mercury: 'Gray-white',
+    venus: 'Creamy white',
+    mars: 'Red-orange',
+    jupiter: 'Creamy gold',
+    saturn: 'Pale gold',
+    uranus: 'Pale aqua',
+    neptune: 'Deep blue',
+  };
+
+  function formatBodyHint(body) {
+    const parts = [body.name];
+    const constName = getBodyConstellationName(body);
+    if (constName && constName !== '—') parts.push(constName);
+    if (typeof body.mag === 'number' && !Number.isNaN(body.mag)) {
+      parts.push(`Mag ${body.mag.toFixed(2)}`);
+    }
+    const tint = Object.prototype.hasOwnProperty.call(BODY_TINT_LABELS, body.id)
+      ? BODY_TINT_LABELS[body.id]
+      : null;
+    if (tint) parts.push(`${tint} tint`);
+    return parts.join(' • ');
+  }
+
+  function formatStarHint(match) {
+    const { star, constellation } = match;
+    const parts = [star.name, constellation.name, `Mag ${star.mag.toFixed(2)}`];
+    const tint = getStarTint(star.color);
+    if (tint) parts.push(`${tint} tint`);
+    return parts.join(' • ');
   }
 
   function findTargetSolarSystemBody(solarSystem, viewRaHours, viewDecDeg, maxAngleDeg = 7.5) {
@@ -1085,6 +1157,11 @@
       return;
     }
 
+    if (state.targetStarMatch && state.targetStarMatch.constellation) {
+      revealConstellation(state.targetStarMatch.constellation, false);
+      return;
+    }
+
     // 2. Otherwise find the nearest constellation in the sky dome so the button always rewards the user!
     const lst = getLST();
     const centerRaDec = Astronomy.altAzToRaDec(state.viewAlt, state.viewAz, lst, state.lat);
@@ -1585,6 +1662,12 @@
       centerRaDec.dec,
       7.5
     );
+    const maxStarAngleDeg = Math.min(3.5, Math.max(1.2, state.fovDeg * 0.04));
+    state.targetStarMatch = findTargetStar(
+      centerRaDec.ra,
+      centerRaDec.dec,
+      maxStarAngleDeg
+    );
     state.targetMatch = Astronomy.findTargetConstellation(
       ConstellationData.CONSTELLATIONS,
       centerRaDec.ra,
@@ -1640,7 +1723,7 @@
       fovDeg: state.fovDeg,
       lstDeg,
       latDeg: state.lat,
-      targetMatch: state.targetBodyMatch || state.targetMatch,
+      targetMatch: state.targetBodyMatch || state.targetStarMatch || state.targetMatch,
       revealedConstellation: state.revealedConstellation,
       revealedBody: state.revealedBody,
       revealProgress,
@@ -1664,10 +1747,22 @@
       )}°`;
 
       if (!hasRevealed) {
-        if (state.targetBodyMatch) {
+        const directBody = state.targetBodyMatch && state.targetBodyMatch.angleDeg <= 3.0;
+        if (directBody) {
           const b = state.targetBodyMatch.body;
           el.aimHint.classList.add('spotted');
-          el.aimHintText.textContent = b.name;
+          el.aimHintText.textContent = formatBodyHint(b);
+          el.revealBtn.classList.add('pulse');
+          el.revealBtnLabel.textContent = 'Reveal Guide';
+        } else if (state.targetStarMatch) {
+          el.aimHint.classList.add('spotted');
+          el.aimHintText.textContent = formatStarHint(state.targetStarMatch);
+          el.revealBtn.classList.add('pulse');
+          el.revealBtnLabel.textContent = 'Reveal Guide';
+        } else if (state.targetBodyMatch) {
+          const b = state.targetBodyMatch.body;
+          el.aimHint.classList.add('spotted');
+          el.aimHintText.textContent = formatBodyHint(b);
           el.revealBtn.classList.add('pulse');
           el.revealBtnLabel.textContent = 'Reveal Guide';
         } else if (state.targetMatch) {
