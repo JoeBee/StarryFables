@@ -2073,6 +2073,48 @@
     }
   }
 
+  // Screen Wake Lock state (keeps display awake while stargazing)
+  let wakeLockSentinel = null;
+  let wakeLockRequesting = false;
+
+  async function requestWakeLock() {
+    if (
+      !('wakeLock' in navigator) ||
+      document.visibilityState !== 'visible' ||
+      wakeLockSentinel ||
+      wakeLockRequesting
+    ) {
+      return;
+    }
+    wakeLockRequesting = true;
+    try {
+      const sentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel = sentinel;
+      sentinel.addEventListener('release', () => {
+        if (wakeLockSentinel === sentinel) {
+          wakeLockSentinel = null;
+        }
+      });
+    } catch {
+      // Ignored: may be denied by power-saver mode, policy, or lack of gesture
+    } finally {
+      wakeLockRequesting = false;
+    }
+  }
+
+  function setupWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    requestWakeLock();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    });
+    // Retry on user interaction in case the browser deferred the lock until a gesture
+    window.addEventListener('pointerdown', requestWakeLock, { passive: true });
+    window.addEventListener('keydown', requestWakeLock, { passive: true });
+  }
+
   function init() {
     loadSavedState();
     SkyRenderer.init(el.canvas);
@@ -2107,6 +2149,7 @@
       aimAtBestVisibleConstellation();
     }
     registerServiceWorker();
+    setupWakeLock();
 
     requestAnimationFrame(tick);
   }
