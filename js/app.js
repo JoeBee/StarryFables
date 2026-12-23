@@ -58,7 +58,7 @@
 
     // Display toggles
     nightVision: false,
-    showAllLines: false,
+    showAllLines: true,
     showSolarSystem: true,
     showGrid: true,
     arMode: false,
@@ -92,6 +92,7 @@
     solarInfoToggle: document.getElementById('solar-info-toggle'),
     solarInfoSummary: document.getElementById('solar-info-summary'),
     solarInfoList: document.getElementById('solar-info-list'),
+    solarInfoMinimizeBtn: document.getElementById('solar-info-minimize-btn'),
 
     // Banners & Toast
     guideBanner: document.getElementById('guide-banner'),
@@ -367,6 +368,13 @@
     return match ? match.constellation.name : '—';
   }
 
+  function setSolarInfoCollapsed(collapsed) {
+    if (!el.solarInfoBox || !el.solarInfoToggle) return;
+    state.solarInfoCollapsed = collapsed;
+    el.solarInfoBox.classList.toggle('collapsed', collapsed);
+    el.solarInfoToggle.setAttribute('aria-expanded', String(!collapsed));
+  }
+
   function renderSolarInfoBox(force = false) {
     if (!el.solarInfoBox || !el.solarInfoList) return;
     el.solarInfoBox.classList.toggle('hidden-solar', !state.showSolarSystem);
@@ -379,8 +387,21 @@
       .filter(Boolean)
       .sort((a, b) => b.alt - a.alt);
 
-    const aboveBodies = bodies.filter((b) => b.alt > 0);
-    const belowBodies = bodies.filter((b) => b.alt <= 0);
+    const aboveBodies = bodies
+      .filter((b) => b.alt > 0)
+      .sort((a, b) => {
+        const ea = Astronomy.altAzToENU(a.az, a.alt).e;
+        const eb = Astronomy.altAzToENU(b.az, b.alt).e;
+        return ea - eb || b.alt - a.alt;
+      });
+    const belowBodies = bodies
+      .filter((b) => b.alt <= 0)
+      .map((b) => {
+        const nextRise = Astronomy.computeNextRise(b.id, effDate, state.lat, state.lon);
+        return { body: b, nextRiseMs: nextRise ? nextRise.getTime() : Infinity };
+      })
+      .sort((a, b) => a.nextRiseMs - b.nextRiseMs || b.body.alt - a.body.alt)
+      .map((entry) => entry.body);
 
     if (el.solarInfoSummary) {
       el.solarInfoSummary.textContent = `${aboveBodies.length} up now`;
@@ -440,6 +461,9 @@
         StoryAudio.unlockAudio();
         if (state.revealedConstellation || state.revealedBody) {
           closeConstellationGuide();
+        }
+        if (window.innerWidth <= 640 && !state.solarInfoCollapsed) {
+          setSolarInfoCollapsed(true);
         }
         if (state.sensorMode) {
           startGuidance(liveBody);
@@ -1836,13 +1860,43 @@
 
     el.guideBannerClose.addEventListener('click', clearGuidance);
 
-    // Quick Info Box collapse/expand toggle
+    // Quick Info Box collapse/expand toggle, sticky Minimize bar, & swipe-up to close
     if (el.solarInfoToggle && el.solarInfoBox) {
       el.solarInfoToggle.addEventListener('click', () => {
-        state.solarInfoCollapsed = !state.solarInfoCollapsed;
-        el.solarInfoBox.classList.toggle('collapsed', state.solarInfoCollapsed);
-        el.solarInfoToggle.setAttribute('aria-expanded', String(!state.solarInfoCollapsed));
+        setSolarInfoCollapsed(!state.solarInfoCollapsed);
       });
+    }
+
+    if (el.solarInfoMinimizeBtn && el.solarInfoBox) {
+      el.solarInfoMinimizeBtn.addEventListener('click', () => {
+        setSolarInfoCollapsed(true);
+      });
+    }
+
+    if (el.solarInfoBox) {
+      let swipeStartY = null;
+      const onSwipeStart = (e) => {
+        if (state.solarInfoCollapsed) return;
+        if (e.touches && e.touches.length === 1) {
+          swipeStartY = e.touches[0].clientY;
+        }
+      };
+      const onSwipeEnd = (e) => {
+        if (swipeStartY === null || state.solarInfoCollapsed) return;
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (touch && swipeStartY - touch.clientY >= 40) {
+          setSolarInfoCollapsed(true);
+        }
+        swipeStartY = null;
+      };
+      if (el.solarInfoToggle) {
+        el.solarInfoToggle.addEventListener('touchstart', onSwipeStart, { passive: true });
+        el.solarInfoToggle.addEventListener('touchend', onSwipeEnd, { passive: true });
+      }
+      if (el.solarInfoMinimizeBtn) {
+        el.solarInfoMinimizeBtn.addEventListener('touchstart', onSwipeStart, { passive: true });
+        el.solarInfoMinimizeBtn.addEventListener('touchend', onSwipeEnd, { passive: true });
+      }
     }
 
     // Step 2 Guide Sheet controls

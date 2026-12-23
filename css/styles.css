@@ -403,22 +403,27 @@ body.night-vision .track-pill-btn.active {
 }
 
 .solar-info-chevron {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(246, 201, 107, 0.15);
-  border: 1px solid rgba(246, 201, 107, 0.42);
-  font-size: 1.1rem;
+  background: rgba(246, 201, 107, 0.16);
+  border: 1px solid rgba(246, 201, 107, 0.45);
+  font-size: 1.05rem;
   line-height: 1;
   color: var(--gold-bright);
   transition: transform 0.2s ease, background 0.16s ease;
 }
 
+.solar-info-box:not(.collapsed) .solar-info-chevron {
+  transform: rotate(180deg);
+}
+
 .solar-info-header:hover .solar-info-chevron {
-  background: rgba(246, 201, 107, 0.2);
+  background: rgba(246, 201, 107, 0.24);
 }
 
 .solar-info-box.collapsed .solar-info-chevron {
@@ -428,12 +433,44 @@ body.night-vision .track-pill-btn.active {
 .solar-info-list {
   display: flex;
   flex-direction: column;
-  max-height: min(64vh, 420px);
+  max-height: min(60vh, 400px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .solar-info-box.collapsed .solar-info-list {
+  display: none;
+}
+
+.solar-info-minimize-btn {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(246, 201, 107, 0.12);
+  border-top: 1px solid rgba(246, 201, 107, 0.32);
+  color: var(--gold-bright);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  touch-action: none;
+  transition: background 0.16s ease;
+}
+
+.solar-info-minimize-btn:hover,
+.solar-info-minimize-btn:active {
+  background: rgba(246, 201, 107, 0.24);
+}
+
+.solar-info-minimize-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.solar-info-box.collapsed .solar-info-minimize-btn {
   display: none;
 }
 
@@ -1866,12 +1903,17 @@ body.night-vision .story-sentence.active-sentence {
   }
 
   .solar-info-chevron {
-    width: 38px;
-    height: 38px;
-    font-size: 1.28rem;
+    min-width: 40px;
+    height: 40px;
+    font-size: 1.25rem;
   }
 
   .solar-info-list {
-    max-height: min(52vh, 360px);
+    max-height: min(46vh, 330px);
+  }
+
+  .solar-info-minimize-btn {
+    min-height: 50px;
+    font-size: 0.92rem;
   }
 }

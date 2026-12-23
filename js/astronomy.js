@@ -824,6 +824,45 @@ const Astronomy = (() => {
     };
   }
 
+  /**
+   * Find the next time a solar system body rises above 0° altitude after `fromDate`.
+   * Scans forward up to 48 hours in 30-minute increments and refines the crossing via binary search.
+   * Returns a Date, or null if the body does not rise within the next 48 hours.
+   */
+  function computeNextRise(bodyId, fromDate, latDeg, lonDeg) {
+    const startMs = fromDate.getTime();
+    const stepMs = 30 * 60 * 1000; // 30 minutes
+    const steps = 96; // 48 hours
+
+    let prevMs = startMs;
+    let prevAlt = getBodyAltitudeAt(bodyId, new Date(prevMs), latDeg, lonDeg);
+
+    for (let i = 1; i <= steps; i++) {
+      const curMs = startMs + i * stepMs;
+      const curAlt = getBodyAltitudeAt(bodyId, new Date(curMs), latDeg, lonDeg);
+
+      if (prevAlt <= 0 && curAlt > 0) {
+        let lo = prevMs;
+        let hi = curMs;
+        for (let j = 0; j < 8; j++) {
+          const mid = (lo + hi) * 0.5;
+          const aMid = getBodyAltitudeAt(bodyId, new Date(mid), latDeg, lonDeg);
+          if (aMid <= 0) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        return new Date((lo + hi) * 0.5);
+      }
+
+      prevMs = curMs;
+      prevAlt = curAlt;
+    }
+
+    return null;
+  }
+
   return {
     DEG,
     RAD,
@@ -851,5 +890,6 @@ const Astronomy = (() => {
     generateMilkyWayPoints,
     computeSolarSystem,
     computeRiseSet,
+    computeNextRise,
   };
 })();
